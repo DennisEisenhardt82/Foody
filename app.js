@@ -93,11 +93,13 @@ const rez = id => alle().find(r => r.id === id);
 /* Die Planungswoche: sieben Tage ab dem Tag, den ihr euch ausgesucht habt (S.ab). Ohne eine laufende Woche zählt ab heute.
    S.ab und S.wochenstart stehen absichtlich nicht in START, sonst hält der Abgleich den leeren Wert für eine Änderung. */
 const SAMSTAG = 6;
-const ab = () => S.ab && Math.abs(tageBis(S.ab)) <= 6 ? S.ab : heute();
+const wocheSteht = () => !!S.ab && Math.abs(tageBis(S.ab)) <= 6;
+const ab = () => wocheSteht() ? S.ab : heute();
 const planwoche = (a = ab()) => Array.from({ length: 7 }, (_, i) => plus(a, i)).filter(d => d >= heute());
 /* Alle Tage, die Foody zeigt: die nächsten sieben, oder bis zum Ende einer Woche, die erst noch beginnt */
 const tage = () => { const a = ab(), l = []; for (let d = heute(), e = plus(a > d ? a : d, 6); d <= e; d = plus(d, 1)) l.push(d); return l; };
 const istOffen = d => { const p = S.plan[d]; return !(p && (p.fest || p.fertig || p.frei)); };
+const belegt = d => !!rez(S.plan[d]?.id);
 const bis = () => tage().includes(bisTag) ? bisTag : tage().at(-1);      // ohne eigene Wahl: alles, was geplant ist
 const faktor = () => S.leute.length / 4;
 
@@ -227,22 +229,26 @@ function besteListe(tag, nicht = [], zufall = 14, n = 1) {
     .map(r => [punkte(r, tag, u, v) + Math.random() * zufall, r]).sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]);
 }
 const bestes = (tag, nicht, zufall) => besteListe(tag, nicht, zufall)[0];
-function planen(text) {
-  if (!text) merke(); document.documentElement.style.removeProperty("--rx");
-  const offen = planwoche().filter(istOffen);
+/* Neu mischen: andere Gerichte für die laufende Woche. Gibt es noch keine mit eigenem Starttag, kommen keine Tage dazu. */
+function planen() {
+  merke(); const offen = planwoche().filter(d => istOffen(d) && (wocheSteht() || belegt(d)));
+  fuelle(offen, offen.length ? "Plan steht." : "Alle Tage sind festgehalten.", !!offen.length);
+}
+function fuelle(offen, text, undo) {
+  document.documentElement.style.removeProperty("--rx");
   for (const [id, n] of gesehen) gesehen.set(id, n * .6);
   offen.forEach(d => { const id = S.plan[d]?.id; if (id) gesehen.set(id, (gesehen.get(id) || 0) + 1); delete S.plan[d]; });
   for (const d of offen) { const r = bestes(d); if (r) S.plan[d] = { id: r.id, h: [r.id], p: 0 }; }
   neuTage = new Set(offen); sichern(); render(); neuTage.clear();
-  toast(text || (offen.length ? "Plan steht." : "Alle Tage sind festgehalten."), !!(text || offen.length));
+  toast(text, undo);
 }
-/* Neue Woche ab einem bestimmten Tag. Was in „aus“ steht, wird ausgesetzt. */
+/* Woche ab einem bestimmten Tag. Was in „aus“ steht, wird ausgesetzt. Gerichte, die schon dastehen, bleiben, nur leere Tage werden gefüllt. */
 function planenAb(neu, aus) {
   merke(); const alt = ab(), ende = plus(neu, 6);
   if (alt > heute()) for (const d of tage()) if (d >= alt && (d < neu || d > ende) && S.plan[d]?.id && istOffen(d)) delete S.plan[d];      // die Woche hat noch nicht begonnen und zieht um
   S.ab = neu;
   for (const d of planwoche()) { const p = S.plan[d]; if (p?.fertig) continue; if (aus.has(d)) S.plan[d] = { frei: true }; else if (p?.frei) delete S.plan[d]; }
-  planen(neu === heute() ? "Plan steht." : `Plan steht ab ${wochentag(neu)}.`);
+  fuelle(planwoche().filter(d => !S.plan[d]?.frei && !belegt(d)), neu === heute() ? "Plan steht." : `Plan steht ab ${wochentag(neu)}.`, true);
 }
 function blaettern(tag, richtung) {
   const p = S.plan[tag]; if (!p || p.fertig || p.frei) return;
@@ -334,11 +340,11 @@ function tagBlatt(d) {
 /* Blatt zum Planen: Ab wann geht es los, und an welchen Tagen bleibt die Küche kalt? */
 let vorhaben = null;            // { ab, aus }, solange das Blatt offen ist
 const startName = d => d === heute() ? "Heute" : wochentag(d);      // „Samstag“ statt „Morgen“, denn danach wird gesucht
-const planText = d => { const p = S.plan[d] || {}; return p.fertig ? "schon gekocht" : vorhaben.aus.has(d) ? "ausgesetzt" : p.fest && rez(p.id) ? `${rez(p.id).name}, bleibt stehen` : "wird geplant"; };
-const planKnopf = () => { const n = planwoche(vorhaben.ab).filter(d => !vorhaben.aus.has(d) && (istOffen(d) || S.plan[d].frei)).length; return n ? `${n} ${n === 1 ? "Gericht" : "Gerichte"} planen` : "Übernehmen"; };
+const planText = d => { const p = S.plan[d] || {}; return p.fertig ? "schon gekocht" : vorhaben.aus.has(d) ? "ausgesetzt" : belegt(d) ? rez(p.id).name : "wird geplant"; };
+const planKnopf = () => { const n = planwoche(vorhaben.ab).filter(d => !vorhaben.aus.has(d) && !belegt(d)).length; return n ? `${n} ${n === 1 ? "Gericht" : "Gerichte"} planen` : "Übernehmen"; };
 const planTage = () => planwoche(vorhaben.ab).map(d => `<li><button class="schalter" role="switch" aria-checked="${!vorhaben.aus.has(d)}" data-a="planTag" data-v="${d}" ${S.plan[d]?.fertig ? "disabled" : ""}><span class="text"><b>${startName(d)}, ${datumKurz(d)}</b><small>${esc(planText(d))}</small></span><i aria-hidden="true"></i></button></li>`).join("");
 const planBlatt = () => `${dkopf("Woche planen")}<div class="dinhalt"><h3 id="pw">Ab welchem Tag?</h3><div class="chips" role="group" aria-labelledby="pw" style="margin-top:10px">${planwoche(heute()).map(d => `<button class="chip" data-a="planAb" data-v="${d}" aria-pressed="${d === vorhaben.ab}">${startName(d)}</button>`).join("")}</div>
-  <h3 style="margin-top:26px">Wann wird gekocht?</h3><p class="leise klein">Tippt einen Tag an, um ihn auszusetzen.</p><ul class="liste" id="pt" style="margin-top:10px">${planTage()}</ul></div><div class="dfuss"><button class="k" data-a="planJetzt">${planKnopf()}</button></div>`;
+  <h3 style="margin-top:26px">Wann wird gekocht?</h3><p class="leise klein">Tippt einen Tag an, um ihn auszusetzen. Gerichte, die schon feststehen, bleiben.</p><ul class="liste" id="pt" style="margin-top:10px">${planTage()}</ul></div><div class="dfuss"><button class="k" data-a="planJetzt">${planKnopf()}</button></div>`;
 const beispiel = () => S.beispiel ? `<p class="hinweis">Zum Ausprobieren liegt ein Beispielvorrat im Schrank. <button data-a="leeren">Leeren und selbst eintragen</button></p>` : "";
 
 const passend = () => alle().filter(r => !verboten(r)).map(r => [r, stand(r)]).sort((a, b) => (b[1].eilt.length - a[1].eilt.length) * .6 + b[1].da / b[1].gesamt * 4 - a[1].da / a[1].gesamt * 4).slice(0, 3).map(([r]) => karte(r, true)).join("");
@@ -696,7 +702,7 @@ function nimmTag(tag, id) { S.plan[tag] = { id, h: [id], p: 0, fest: true }; neu
 /* ------------------------------------------------------------------ Aktionen */
 const A = {
   tab: v => { if (wahlTag) { wahlTag = null; return geheZu(v); } reiter(v); },
-  zu, planen: () => planen(),
+  zu, planen,
   vorhaben: () => {
     const a = ab() > heute() ? ab() : planwoche(heute()).find(d => alsDatum(d).getDay() === (S.wochenstart ?? SAMSTAG));
     vorhaben = { ab: a, aus: new Set(Object.keys(S.plan).filter(d => S.plan[d].frei)) }; auf(planBlatt(), "blatt");

@@ -8,7 +8,7 @@ Wochenplan, Vorrat, Kochbuch und Einkaufsliste als kleine Web-App fürs Handy.
 
 ## Woche planen
 
-- **Woche planen** fragt jedes Mal nach dem ersten Tag und danach, welche Tage ausgesetzt werden. Vorausgewählt ist der Tag aus *Wir → Für alle* (anfangs Samstag).
+- **Woche planen** fragt jedes Mal nach dem ersten Tag und danach, welche Tage ausgesetzt werden. Vorausgewählt ist der Tag aus *Wir → Für alle* (anfangs Samstag). Gerichte, die schon dastehen, bleiben, nur leere Tage werden gefüllt.
 - **Neu mischen** tauscht nur die Gerichte der laufenden Planungswoche, angeheftete und ausgesetzte Tage bleiben.
 - Ein einzelner Tag lässt sich jederzeit über sein Tagesmenü aussetzen oder wieder aufnehmen.
 
