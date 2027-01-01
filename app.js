@@ -20,6 +20,9 @@ const heute = () => iso(new Date());
 const tageBis = s => Math.round((alsDatum(s) - alsDatum(heute())) / 864e5);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const eur = v => v.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+const euro = v => v.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+/* „43,27“, „43.27“, „1.043,27 €“ -> Zahl, alles andere -> 0 */
+const betrag = t => { t = t.replace(/[€\s]/g, ""); t = t.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t; return /^\d{1,6}(\.\d{1,2})?$/.test(t) ? +t : 0; };
 const ca = v => "ca. " + Math.round(v).toLocaleString("de-DE") + " €";
 const tagKurz = s => alsDatum(s).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" });
 const tagLang = s => s === heute() ? "Heute" : s === plus(heute(), 1) ? "Morgen" : alsDatum(s).toLocaleDateString("de-DE", { weekday: "long" });
@@ -42,7 +45,7 @@ const ICO = {
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
 
 /* ------------------------------------------------------------------ Aussehen: hell, mit Amy oder dunkel */
-const DESIGN = { hell: ["Hell", "#F9EDF0"], amy: ["Amy", "#E9F1ED"], dunkel: ["Dunkel", "#1C0B18"] };
+const DESIGN = { hell: ["Hell", "#F9ECEF"], amy: ["Amy", "#E9F1ED"], dunkel: ["Dunkel", "#27131F"] };
 let design = DESIGN[document.documentElement.dataset.design] ? document.documentElement.dataset.design : "hell";
 function nimmDesign(d) { design = d; document.documentElement.dataset.design = d; $('meta[name="theme-color"]').content = DESIGN[d][1]; try { localStorage.setItem("foody-design", d); } catch (e) { /* gilt dann nur bis zum Schließen */ } }
 /* Amy, der Küchenhund: sechs Bilder in amy/, in Blender modelliert. Es gibt sie nur in ihrem Design. Antippen heißt streicheln. */
@@ -51,7 +54,7 @@ const amyBild = pose => `<img class="hund ${pose}" src="amy/${pose}.webp" width=
 const hund = (pose, cls = "") => design === "amy" ? `<button type="button" class="hundplatz ${cls}" data-a="streicheln" aria-label="Amy streicheln">${amyBild(pose)}</button>` : "";
 
 /* ------------------------------------------------------------------ Gespeicherter Stand */
-const KEY = "foody-entwurf-1";
+const KEY = "foody-entwurf-1", KONTO = window.FOODY_KONTO;
 const START = () => ({
   leute: [
     { id: "p1", name: "Gemüse-Fan", typ: "gemuese", nie: [] },
@@ -65,11 +68,18 @@ const START = () => ({
     milch: { q: 1000 }, kaese: { q: 150, bis: plus(heute(), 3) }, butter: { q: 180 }, spaghetti: { q: 500 }, nudeln: { q: 500 },
     reis: { q: 800 }, passata: { q: 500 }, dosentom: { q: 800 }, linsen: { q: 400 }, mehl: { q: 900 }, tommark: { q: 120 }
   },
-  basisFehlt: [], plan: {}, eigene: [], custom: {}, bewertung: {}, gekocht: [], extra: [], ok: {}, seiten: [], ki: "chatgpt", beispiel: true
+  basisFehlt: [], plan: {}, eigene: [], custom: {}, bewertung: {}, gekocht: [], extra: [], ok: {}, seiten: [], ki: "chatgpt", beispiel: true, topf: null, kasse: null
 });
-let S;
-try { S = Object.assign(START(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = START(); }
-const sichern = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("Speichern klappt in diesem Browser nicht."); } };
+let S, gelesen = null;                                // gelesen: der Text, den dieses Fenster zuletzt gelesen oder geschrieben hat
+const holen = () => { try { return localStorage.getItem(KEY); } catch (e) { return gelesen; } };
+const nimmStand = t => { gelesen = t; try { S = Object.assign(START(), JSON.parse(t) || {}); } catch (e) { S = START(); } };
+const ablegen = () => { gelesen = JSON.stringify(S); localStorage.setItem(KEY, gelesen); };
+nimmStand(holen());
+const sichern = () => { try { ablegen(); } catch (e) { toast("Speichern klappt in diesem Browser nicht."); } KONTO.geaendert(); };
+/* Foody kann doppelt offen sein (App und Browser). Dann gilt immer der zuletzt gespeicherte Stand. */
+const auffrischen = () => { const t = holen(); if (!t || t === gelesen) return; nimmStand(t); vorher = null; fremdRender(); };
+addEventListener("storage", e => { if (e.key === KEY) auffrischen(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") auffrischen(); });
 let vorher = null;
 const merke = () => { vorher = JSON.stringify(S); };
 
@@ -367,6 +377,7 @@ function vEinkauf() {
   <div id="wagen">${wagenHtml()}</div>
   ${S.extra.length ? `<h2 class="abt">Selbst aufgeschrieben</h2><ul class="liste">${S.extra.map(x => hakenZeile("extraOk", x.id, x.ok, esc(x.t), "")).join("")}</ul>` : ""}
   ${abt || `<div class="flaeche" style="margin-top:18px">${hund(Object.keys(umfeld()).length ? "schlaeft" : "schnueffelt", "lang")}<h3>${Object.keys(umfeld()).length ? "Für den Plan habt ihr alles da" : "Noch kein Wochenplan"}</h3><p class="leise">${Object.keys(umfeld()).length ? "Hier steht wieder etwas, sobald ein Gericht dazukommt." : "Plant ein paar Gerichte, dann schreibt sich die Liste von selbst."}</p>${Object.keys(umfeld()).length ? "" : `<button class="k zwei" style="margin-top:12px" data-a="tab" data-v="woche">Zum Wochenplan</button>`}</div>`}
+  ${KONTO.aktiv ? `<h2 class="abt">Was hat es gekostet?</h2><div class="flaeche"><p class="leise">Wenn ihr mögt, tragt den Betrag vom Kassenzettel gleich als Ausgabe ins Cashboard ein.</p>${S.kasse ? `<p class="klein" style="margin-top:8px">Zuletzt gebucht: <b>${euro(S.kasse.betrag)}</b> ${S.kasse.date === heute() ? "heute" : `am ${S.kasse.date.split("-").reverse().map((x, i) => i < 2 ? +x + "." : x).join("")}`} in „${esc(S.kasse.topf)}“</p>` : ""}<button class="k zwei breit" style="margin-top:14px" data-a="kasse">Ins Cashboard buchen</button></div>` : ""}
   <div class="fuss" id="fuss">${fussHtml()}</div>`;
 }
 
@@ -390,15 +401,41 @@ function vWir() {
     <p class="leise klein" style="margin-top:12px">${S.seiten.length ? "Die KI soll nur auf diesen Seiten suchen und den Link zum Rezept mitschicken." : "Ohne Auswahl denkt sich die KI selbst etwas aus."}</p>
     <div class="chips" style="margin-top:10px">${S.seiten.map(x => `<button class="chip an" data-a="seiteWeg" data-v="${esc(x)}" aria-label="${esc(x)} entfernen">${esc(x)} ${ico("zu").replace('class="ico"', 'class="ico" style="width:16px;height:16px"')}</button>`).join("")}${SEITEN.filter(x => !S.seiten.includes(x)).map(x => `<button class="chip" data-a="seiteDazu" data-v="${x}" aria-label="${x} hinzufügen">${x}</button>`).join("")}</div>
     <label for="seite">Andere Seite</label><form data-f="seiteNeu" class="seitenform"><input type="text" id="seite" name="t" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="z. B. kochblog.de"><button class="k zwei">Hinzufügen</button></form></section>
-  <button class="k weg" style="margin-top:16px" data-a="reset">Entwurf zurücksetzen</button>`;
+  ${vKonto()}
+  <button class="k weg" style="margin-top:16px" data-a="reset">Foody zurücksetzen</button>`;
 }
 
 const ANSICHT = { woche: vWoche, vorrat: vVorrat, kochbuch: vKochbuch, einkauf: vEinkauf, wir: vWir };
 const TABS = { woche: "Woche", vorrat: "Vorrat", kochbuch: "Kochbuch", einkauf: "Einkauf", wir: "Wir" };
+let gesperrt = KONTO.aktiv && !KONTO.gemerkt();      // online nur nach Anmeldung, auf dem PC zum Testen ohne
 function render() {
+  if (gesperrt) return login();
   if (!tage().includes(bisTag)) bisTag = plus(heute(), 6);
   document.body.dataset.tab = tab; licht(); $("#app").innerHTML = ANSICHT[tab](); leiste();
 }
+/* Anmeldung: dieselben Zugangsdaten wie im Cashboard, danach bleibt man angemeldet */
+function login(hinweis = "") {
+  if (document.body.dataset.tab === "login" && !hinweis) return;
+  document.body.dataset.tab = "login"; licht();
+  $("#app").innerHTML = `<section class="anmeldung"><div class="wache">${amyBild("guckt")}</div><form class="tafel" data-f="login">
+    <h1>Foody</h1><p class="leise">Meldet euch mit denselben Zugangsdaten an wie im Cashboard. Danach bleibt ihr angemeldet.</p>
+    <label for="lm">E-Mail</label><input type="email" id="lm" name="mail" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+    <label for="lp">Passwort</label><input type="password" id="lp" name="pass" autocomplete="current-password" required>
+    <p class="fehler" id="lf" role="alert">${esc(hinweis)}</p><button class="k breit">Anmelden</button></form></section>`;
+}
+/* Was vom anderen Handy kommt, darf beim Tippen, Wischen oder im offenen Fenster nicht stören */
+let fremd;
+function fremdRender() {
+  clearTimeout(fremd); if (gesperrt || stapel.length) return;            // beim Schließen des Fensters wird ohnehin neu gezeichnet
+  const a = document.activeElement; if (w0 || gleitet || a?.matches("#app input,#app textarea,#app select")) { fremd = setTimeout(fremdRender, 700); return; }
+  const s = a?.dataset?.a && a.closest("#app") ? `#app [data-a="${CSS.escape(a.dataset.a)}"][data-v="${CSS.escape(a.dataset.v || "")}"]` : "";
+  hin = scrollY; render(); scrollTo(0, hin); hin = null; if (s) $(s)?.focus({ preventScroll: true });
+}
+function kontoStand() {
+  const { art, wann } = KONTO.stand();
+  return { gut: `Alles gesichert, zuletzt um ${new Date(wann).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr. Auf jedem angemeldeten Gerät seht ihr denselben Stand.`, wartet: "Wird gerade abgeglichen.", netz: "Gerade keine Verbindung. Eure Änderungen sind auf diesem Gerät gespeichert und werden später abgeglichen.", fehlt: "Der gemeinsame Speicher ist noch nicht eingerichtet. Bis dahin bleibt alles nur auf diesem Gerät.", fehler: "Der Abgleich hat nicht geklappt. Foody versucht es weiter, eure Änderungen sind auf diesem Gerät gespeichert." }[art];
+}
+const vKonto = () => KONTO.aktiv ? `<h2 class="abt" style="margin-top:32px">Konto</h2><section class="person"><p style="margin-top:14px;overflow-wrap:anywhere">Angemeldet als <b>${esc(KONTO.mail())}</b></p><p class="leise klein" id="abgleich" role="status" style="margin:6px 0 14px">${kontoStand()}</p><button class="k zwei" data-a="abmelden">Abmelden</button></section>` : "";
 /* Die ganze App steht im Licht von dem, was es heute gibt */
 function licht() {
   const r = rez(S.plan[heute()]?.id), [a, b] = r ? aura(r) : ["#F2A71B", "#D2274F"], l = $(".licht").style;
@@ -616,7 +653,7 @@ async function kopieren(t) { try { await navigator.clipboard.writeText(t); retur
 const meldung = $("#toast"); let tt;
 function toast(t, undo) {
   const el = meldung; (stapel.at(-1) || document.body).append(el);     // in den obersten Dialog, sonst läge er dahinter
-  el.innerHTML = `<span>${esc(t)}</span>${undo ? `<button data-a="undo">Rückgängig</button>` : ""}`; el.classList.add("an");
+  el.innerHTML = `<span>${esc(t)}</span>${undo ? `<button data-a="${undo === true ? "undo" : undo}">Rückgängig</button>` : ""}`; el.classList.add("an");
   clearTimeout(tt); tt = setTimeout(() => el.classList.remove("an"), undo ? 6000 : 3000);
 }
 function inVorrat(z, m) {
@@ -666,6 +703,20 @@ const A = {
 
   abhaken: (v, el) => { S.ok[v] ? delete S.ok[v] : S.ok[v] = true; sichern(); zeigWagen(el); },
   extraOk: (v, el) => { const x = S.extra.find(e => e.id === v); x.ok = !x.ok; sichern(); zeigWagen(el); },
+  kasse: async (v, el) => {
+    el.disabled = true; const alt = el.textContent; el.textContent = "Einen Moment …"; const { data, fehler } = await KONTO.toepfe(); el.disabled = false; el.textContent = alt;
+    if (fehler || !data.length) return toast(fehler || "Im Cashboard sind keine Töpfe angelegt."); if (stapel.length || tab !== "einkauf") return;
+    const wahl = data.find(t => t.id === S.topf) || data.find(t => /essen|lebensmittel|einkauf/i.test(t.name));
+    auf(`${dkopf("Einkauf buchen")}<form class="dinhalt" data-f="kasse" data-v="${crypto.randomUUID()}" novalidate><label for="kv" style="margin-top:0">Betrag in Euro</label><input type="text" id="kv" name="v" class="gross" data-i="kasse" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="12" placeholder="0,00">
+      <label for="kt">Topf im Cashboard</label><select id="kt" name="topf">${wahl ? "" : `<option value="">Bitte wählen</option>`}${data.map(t => `<option value="${+t.id}" data-name="${esc(t.name)}" ${t === wahl ? "selected" : ""}>${esc(t.name)}${data.some(x => x !== t && x.name === t.name) ? ` (${esc(t.bank)})` : ""}</option>`).join("")}</select>
+      <label for="kd">Datum</label><input type="date" id="kd" name="date" value="${heute()}" max="${heute()}">
+      <p class="fehler" id="kf" role="alert"></p><div class="knopfpaar" style="margin-top:0"><button type="button" class="k zwei" data-a="zu">Abbrechen</button><button class="k">Buchen</button></div></form>`, "blatt");
+    $("#kv").focus();
+  },
+  kasseZurueck: async (v, el) => {
+    if (!gebucht) return; el.disabled = true; const { fehler } = await KONTO.storniere(gebucht.id); if (fehler) return toast("Das Zurücknehmen hat nicht geklappt. Ihr könnt die Buchung im Cashboard löschen.");
+    S.kasse = gebucht.vorher; gebucht = null; sichern(); render(); toast("Die Buchung ist wieder gelöscht.");
+  },
   eingekauft: () => {
     merke(); let n = 0;
     for (const x of einkauf()) if (S.ok[x.id]) { inVorrat(x.z, x.n * x.z.p); n++; }
@@ -687,7 +738,12 @@ const A = {
   nieNeu: v => { const d = auf(`${dkopf(v === "alle" ? "Was kommt nie auf den Tisch?" : "Was schmeckt nicht?")}<div class="dinhalt"><input type="search" data-i="nieSuche" data-v="${v}" placeholder="Zutat suchen" aria-label="Zutat suchen"><div id="ns" class="chips" style="margin-top:14px"></div></div>`, "blatt"); nieListe(d, ""); },
   nieDazu: v => { const [w, i] = v.split("|"), l = w === "alle" ? S.nie : S.leute.find(x => x.id === w).nie, k = l.indexOf(i); k < 0 ? l.push(i) : l.splice(k, 1); raeumeAuf(); sichern(); const d = stapel.at(-1); nieListe(d, $('[data-i="nieSuche"]', d).value); },
   nieWeg: v => { const [w, i] = v.split("|"); if (w === "alle") S.nie = S.nie.filter(x => x !== i); else { const l = S.leute.find(x => x.id === w); l.nie = l.nie.filter(x => x !== i); } sichern(); render(); },
-  reset: () => frage("Alles zurücksetzen?", "Plan, Vorrat, eigene Gerichte und Bewertungen in diesem Browser werden gelöscht.", "Zurücksetzen", () => { merke(); S = START(); sichern(); geheZu("woche"); toast("Foody ist wieder wie am Anfang.", true); }),
+  abmelden: async (v, el) => {
+    const weg = () => { S = START(); vorher = gelesen = null; try { localStorage.removeItem(KEY); } catch (e) { /* schon weg */ } gesperrt = true; render(); scrollTo(0, 0); };
+    el.disabled = true; if (await KONTO.abmelden()) return weg(); el.disabled = false;
+    frage("Trotzdem abmelden?", "Die letzten Änderungen sind noch nicht gesichert, weil gerade keine Verbindung besteht. Beim Abmelden gehen sie verloren.", "Abmelden", async () => { await KONTO.abmelden(true); weg(); });
+  },
+  reset: () => frage("Alles zurücksetzen?", `Plan, Vorrat, eigene Gerichte und Bewertungen werden gelöscht${KONTO.aktiv ? ", und zwar auf allen angemeldeten Geräten" : ""}.`, "Zurücksetzen", () => { merke(); S = START(); sichern(); geheZu("woche"); toast("Foody ist wieder wie am Anfang.", true); }),
 
   ki: async v => { await zuAlle(); kiDialog(v || "vorrat"); },
   kiArt: (v, el) => { const d = el.closest("dialog"); $("[data-ki]", d).dataset.ki = v; d.querySelectorAll('[data-a="kiArt"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v)); kiTexte(d); },
@@ -729,7 +785,24 @@ function nieListe(d, q) {
   $("#ns", d).innerHTML = [...Object.values(ZUTATEN), ...Object.values(S.custom)].filter(z => !n || normal([z.n, ...(z.syn || [])].join(" ")).includes(n)).sort((a, b) => l.includes(b.id) - l.includes(a.id) || a.n.localeCompare(b.n, "de")).slice(0, 40)
     .map(z => `<button class="chip ${l.includes(z.id) ? "aus" : ""}" data-a="nieDazu" data-v="${w}|${z.id}" aria-pressed="${l.includes(z.id)}" ${l.includes(z.id) ? 'style="background:var(--tomate-hell);color:var(--tomate)"' : ""}>${esc(z.n)}</button>`).join("") || `<p class="leise">Diese Zutat kennt Foody noch nicht.</p>`;
 }
+let gebucht = null;
 const F = {
+  kasse: async f => {
+    const m = $("#kf"), k = $("button.k:not(.zwei)", f), v = betrag(f.v.value), t = f.topf.selectedOptions[0];
+    m.textContent = !v ? "Bitte den Betrag eingeben, zum Beispiel 43,27." : !f.topf.value ? "Bitte einen Topf wählen." : ""; if (m.textContent) return (v ? f.topf : f.v).focus();
+    k.disabled = true; k.textContent = "Wird gebucht …";
+    const date = f.date.value && f.date.value <= heute() ? f.date.value : heute(), { fehler } = await KONTO.buche({ id: f.dataset.v, pot_id: +f.topf.value, amount: v, date, note: "Einkauf über Foody" });
+    if (fehler) { m.textContent = fehler; k.disabled = false; k.textContent = `${euro(v)} buchen`; return; }
+    gebucht = { id: f.dataset.v, vorher: S.kasse }; S.topf = +f.topf.value; S.kasse = { betrag: v, topf: t.dataset.name, date }; sichern();
+    if (f.isConnected) await zu(); else render();
+    toast(`${euro(v)} sind als Ausgabe in „${t.dataset.name}“ gebucht.`, "kasseZurueck");
+  },
+  login: async f => {
+    const k = $("button", f), m = $("#lf"); m.textContent = ""; k.disabled = true; k.textContent = "Einen Moment …";
+    const fehler = await KONTO.anmelden(f.mail.value.trim(), f.pass.value);
+    if (fehler) { m.textContent = fehler; k.disabled = false; k.textContent = "Anmelden"; return f.pass.select(); }
+    gesperrt = false; geheZu("woche"); $("#app").focus({ preventScroll: true });
+  },
   vorratNeu: f => { const p = liesZeile(f.t.value); if (!p) return; const z = zutatOderNeu(p.name, p.u.toLowerCase()); inVorrat(z, p.m ? umrechnen(z, p.m, p.u) : z.p); S.beispiel = false; sichern(); render(); $('[data-i="vorratSuche"]').focus(); toast(`${z.n} ist im Vorrat.`); },
   seiteNeu: f => { if (f.t.value.trim() && nimmSeite(f.t.value)) $("#seite").focus(); },
   extraNeu: f => { const t = f.t.value.trim(); if (!t) return; S.extra.push({ id: uid(), t: t.slice(0, 80), ok: false }); sichern(); render(); $('[data-f="extraNeu"] input').focus(); },
@@ -743,6 +816,7 @@ const F = {
   }
 };
 const I = {
+  kasse: el => { const v = betrag(el.value); $("button.k:not(.zwei)", el.form).textContent = v ? `${euro(v)} buchen` : "Buchen"; $("#kf").textContent = ""; },
   suche: el => { suchtext = el.value; $("#treffer").innerHTML = trefferListe(); },
   vorratSuche: el => {
     const p = liesZeile(el.value), n = p && normal(p.name);
@@ -789,6 +863,13 @@ document.addEventListener("pointercancel", () => { if (w0?.zieht) roll(w0.p, 0, 
 document.addEventListener("dragstart", e => { if (e.target.closest?.("[data-wisch]")) e.preventDefault(); });
 
 nimmDesign(design); render();
+let gesagt = false;
+if (KONTO.aktiv) KONTO.start({
+  lies: () => { auffrischen(); if (!gelesen) try { ablegen(); } catch (e) { /* dann nur im Speicher der Seite */ } return S; }, start: START,
+  setze: (neu, misch) => { const ki = S.ki; S = Object.assign(START(), neu, { ki }); if (vorher) vorher = JSON.stringify(Object.assign(misch(JSON.parse(vorher)), { ki })); try { ablegen(); } catch (e) { /* der Stand liegt ja in der Datenbank */ } fremdRender(); },
+  raus: async t => { await zuAlle(); if (!holen()) { S = START(); gelesen = null; } gesperrt = true; login(t); },
+  zustand: art => { const e = $("#abgleich"); if (e) e.textContent = kontoStand(); if (art === "fehlt" && !gesagt) { gesagt = true; toast("Der gemeinsame Speicher ist noch nicht eingerichtet."); } }
+});
 /* Auf dem Handy: ohne Netz starten und den Speicher behalten. Auf dem PC bleibt es aus (Test: ?offline), damit Änderungen sofort zu sehen sind. */
 if ("serviceWorker" in navigator && (!["localhost", "127.0.0.1"].includes(location.hostname) || new URLSearchParams(location.search).has("offline")))
   addEventListener("load", async () => {

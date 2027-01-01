@@ -1,8 +1,8 @@
 // Service Worker: Foody startet sofort und auch ohne Netz, zum Beispiel im Supermarkt.
 // WICHTIG: Bei jeder Änderung an Foody diese Nummer erhöhen. Dann holt sich jedes Handy im Hintergrund
 // die neue Version und zeigt sie beim nächsten Öffnen.
-const CACHE = "foody-v1", SCHRIFT = "foody-schrift-1";
-const SCHALE = ["./", "styles.css", "daten.js", "teller.js", "app.js", "manifest.webmanifest", "icon.svg", "icons/icon-192.png", "icons/apple-touch-icon.png",
+const CACHE = "foody-v2", SCHRIFT = "foody-schrift-1";
+const SCHALE = ["./", "styles.css", "daten.js", "teller.js", "config.js", "konto.js", "app.js", "manifest.webmanifest", "icon.svg", "icons/icon-192.png", "icons/apple-touch-icon.png",
   "amy/guckt.webp", "amy/satt.webp", "amy/wartet.webp", "amy/freut.webp", "amy/schnueffelt.webp", "amy/schlaeft.webp"];
 const SCHRIFTEN = [
   "https://fonts.gstatic.com/s/sansita/v12/QldLNTRRphEb_-V7JLmXWX5-ww.woff2",
