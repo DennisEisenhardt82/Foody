@@ -1,0 +1,420 @@
+/* Foody – im Licht von dem, was es heute gibt
+   --a und --b sind die zwei Leuchtfarben eines Gerichts (aus teller.js), --la und --lb die von heute für die ganze App.
+   Himbeere = bedienbar, Kräutergrün = Gemüse-Seite / vorhanden, Safran = Nudel-Seite, Tomate = muss weg / fehlt.
+   Glas nur, wo etwas über etwas anderem liegt: Tafel über dem Teller, Leiste, Kopf und Fuß von Blättern.
+   Drei Designs über <html data-design>: hell (Grundlage), dunkel, amy (sanft, mit Hund, Abschnitt weiter unten). */
+@font-face{font-family:"Sansita";font-weight:700 800;font-display:swap;src:url(https://fonts.gstatic.com/s/sansita/v12/QldLNTRRphEb_-V7JLmXWX5-ww.woff2) format("woff2")}
+@font-face{font-family:"Atkinson Hyperlegible Next";font-weight:400 700;font-display:swap;src:url(https://fonts.gstatic.com/s/atkinsonhyperlegiblenext/v7/NaPNcYPdHfdVxJw0IfIP0lvYFqijb-UxCtm5_wdGseiJn3o.woff2) format("woff2")}
+@property --la{syntax:"<color>";inherits:false;initial-value:#F2A71B}
+@property --lb{syntax:"<color>";inherits:false;initial-value:#D2274F}
+:root{
+  color-scheme:light;
+  --grund:#FAEEF0; --flaeche:#FFFFFF; --glas:rgba(255,250,250,.66); --glas-rand:rgba(255,255,255,.85); --feld:#FFFFFF;
+  --tinte:#2E0F24; --leise:#70495F; --linie:#EBD3DB; --kante:#A07E90;
+  --haupt:#A8114B; --haupt-hell:#F9D9E2; --auf-haupt:#FFFFFF; --k1:#B8124F; --k2:#CC3527;
+  --erbse:#34701F; --erbse-hell:#DCEFCB; --nudel:#F0A31A; --nudel-hell:#FFE9BD; --tomate:#B32A17; --tomate-hell:#FFDDD3;
+  --schatten:rgba(90,20,55,.20); --kraft:62%; --kachel:30%; --zweit:#FF9DB6; --anteil:78%; --kontur:0%;
+  --titel:"Sansita","Trebuchet MS",sans-serif;
+  --text:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif;
+  --weich:cubic-bezier(.2,.8,.3,1);
+}
+:root[data-design=dunkel]{
+  color-scheme:dark;
+  --grund:#1B0A17; --flaeche:#2E1629; --glas:rgba(48,20,42,.62); --glas-rand:rgba(255,214,226,.16); --feld:#241020;
+  --tinte:#FFF2EE; --leise:#DAB9C9; --linie:#4C2D44; --kante:#8D6780;
+  --haupt:#FF9DB0; --haupt-hell:#522341; --auf-haupt:#2B0718; --k1:#FF8EA6; --k2:#FFB45E;
+  --erbse:#A9DD7E; --erbse-hell:#3B2B38; --nudel:#FFC24B; --nudel-hell:#47282F; --tomate:#FFA08B; --tomate-hell:#5A2428;
+  --schatten:rgba(8,0,6,.55); --kraft:88%; --kachel:24%; --zweit:#D6286A; --anteil:30%; --kontur:58%;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+button,a,summary,select{touch-action:manipulation}
+html{background:var(--grund);-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--tinte);font:400 17px/1.45 var(--text);padding:0 0 calc(104px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;padding:0;text-align:left}
+button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}
+ul,ol{list-style:none}
+h1{font:800 38px/1.02 var(--titel);letter-spacing:-.012em;text-wrap:balance}
+h2{font:800 24px/1.12 var(--titel);text-wrap:balance}
+h3{font:700 18px/1.25 var(--text)}
+:focus-visible:where(:not(dialog,#app)){outline:3px solid var(--haupt);outline-offset:3px;border-radius:8px}
+#app:focus,dialog:focus{outline:none}
+::placeholder{color:var(--leise);opacity:.9}
+.leise{color:var(--leise)}
+.klein{font-size:15px}
+.satz{max-width:44ch;margin-top:12px;text-wrap:pretty}
+.zahl{font-variant-numeric:tabular-nums}
+.ico{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Das Licht von heute, liegt hinter der ganzen App */
+.licht{position:fixed;inset:0;z-index:-1;pointer-events:none;transition:--la .7s,--lb .7s;background:
+  radial-gradient(90% 46% at 12% -4%,color-mix(in oklab,var(--la) 46%,transparent),transparent 72%),
+  radial-gradient(80% 42% at 104% 12%,color-mix(in oklab,color-mix(in oklab,var(--lb) var(--anteil),var(--zweit)) 38%,transparent),transparent 72%),
+  radial-gradient(90% 34% at 60% 108%,color-mix(in oklab,var(--la) 26%,transparent),transparent 74%)}
+
+main{max-width:620px;margin:0 auto;padding:calc(26px + env(safe-area-inset-top)) 16px 24px}
+[data-tab=woche] main{padding-top:0}
+.kopf{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
+.kopf p{margin-top:6px}
+.kopf p.leise,.dinhalt>p.leise{color:color-mix(in oklab,var(--leise) 40%,var(--tinte))}
+.kopf.mitte{align-items:center;margin:30px -10px 8px 0}
+
+/* ---------- Knöpfe ---------- */
+.k{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;border-radius:18px;font-weight:700;text-align:center;text-decoration:none;color:var(--auf-haupt);
+  background:linear-gradient(120deg,var(--k1),var(--k2));box-shadow:0 10px 22px -8px color-mix(in oklab,var(--k1) 75%,transparent),inset 0 1.5px 0 rgba(255,255,255,.38),inset 0 -2px 4px rgba(90,0,30,.16)}
+.k.zwei{background:color-mix(in oklab,var(--haupt-hell) 82%,transparent);color:var(--haupt);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.28)}
+.k.still,.k.weg{background:none;box-shadow:none;color:var(--haupt);padding:0 10px}
+.k.weg{color:var(--tomate)}
+.k.breit{width:100%}
+.k.still{white-space:nowrap}
+.k,.rund,.chip,.karte{transition:transform .14s var(--weich),box-shadow .14s}
+.k:active,.rund:active,.chip:active,.karte:active{transform:scale(.96)}
+.k:not(.zwei,.still,.weg):active{box-shadow:0 3px 8px -4px var(--k1),inset 0 3px 7px rgba(70,0,25,.32)}
+.rund{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:var(--haupt);flex:none}
+.rund.voll{color:var(--auf-haupt);background:linear-gradient(120deg,var(--k1),var(--k2));box-shadow:0 8px 18px -7px var(--k1),inset 0 1.5px 0 rgba(255,255,255,.38)}
+.reihe{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.knopfpaar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.knopfpaar .k{padding:0 8px}
+@media (max-width:374px){.knopfpaar .k{padding:0 4px;font-size:16px}}
+.knopfpaar .k:only-child{grid-column:1/-1}
+.hinweis{background:var(--nudel-hell);box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--nudel) var(--kontur),transparent);border-radius:20px;padding:13px 16px;margin:0 0 18px;font-size:16px}
+.heute+.hinweis,.satz+.hinweis{margin-top:22px}
+.hinweis button{color:var(--haupt);font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:44px;margin:-8px 0}
+
+/* ---------- Glas ---------- */
+.tafel,#tabs,.dfuss{background:var(--glas);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6)}
+@media (prefers-reduced-transparency:reduce){:root:root:root{--glas:var(--flaeche)}}
+
+/* ---------- Teller ---------- */
+.teller{display:block;width:100%;height:auto;overflow:visible}
+.t-linie{fill:none;stroke:var(--a,var(--nudel));stroke-width:2.4;opacity:.8}
+.t-glanz{fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;opacity:.9}
+.platte{display:block;position:relative;border-radius:50%}
+.nadel{position:absolute;right:2%;top:2%;width:36px;height:36px;border-radius:50%;background:linear-gradient(120deg,var(--k1),var(--k2));color:var(--auf-haupt);display:grid;place-items:center;box-shadow:0 4px 10px -2px var(--schatten)}
+.nadel .ico{width:19px;height:19px}
+
+/* ---------- Bühne: Teller, Licht und schwebende Zutaten ---------- */
+.buehne{position:relative;overflow:clip;overflow-clip-margin:0px;margin:0 -16px;padding:calc(30px + env(safe-area-inset-top)) 0 34px;--p:min(68vw,290px,35vh)}
+.buehne::before{content:"";position:absolute;left:50%;top:calc(30px + env(safe-area-inset-top) + var(--p)/2);width:calc(var(--p)*1.9);aspect-ratio:1;translate:-50% -50%;border-radius:50%;
+  background:radial-gradient(closest-side,color-mix(in oklab,var(--a,var(--nudel)) var(--kraft),transparent) 46%,color-mix(in oklab,color-mix(in oklab,var(--b,var(--k1)) var(--anteil),var(--zweit)) 34%,transparent) 68%,transparent)}
+.buehne .platte{width:var(--p);margin:0 auto;box-shadow:0 2px 3px var(--schatten),0 22px 34px -8px var(--schatten),0 0 46px -6px color-mix(in oklab,var(--a,var(--nudel)) 70%,transparent)}
+.streu{position:absolute;inset:0;pointer-events:none}
+.stueck{position:absolute;aspect-ratio:1;overflow:visible;transform:translate(-50%,-50%) translateX(calc(var(--zug,0)*var(--t)*.55px)) rotate(calc(var(--r) + var(--zug,0)*.25deg));transition:transform .45s var(--weich);filter:drop-shadow(0 6px 5px var(--schatten))}
+.stueck.vorn{filter:blur(1.5px) drop-shadow(0 12px 8px var(--schatten))}
+.zieht .stueck{transition:none}
+
+/* ---------- Woche ---------- */
+.heute,.tag{touch-action:pan-y}
+.tafel{position:relative;margin-top:-60px;border-radius:30px;padding:18px 18px 18px;border:1px solid var(--glas-rand);box-shadow:0 18px 40px -18px var(--schatten)}
+.wann{margin:0 0 4px;font-weight:600;color:var(--leise)}
+.fakten{display:flex;flex-wrap:wrap;gap:0 14px;font-size:15px;color:var(--leise);margin-top:4px}
+.fakten .da{color:var(--erbse);font-weight:600}
+.tafel h1{font-size:34px}
+.tafel .fakten{gap:6px;margin-top:12px}
+.tafel .fakten span{padding:4px 11px;border-radius:12px;background:color-mix(in oklab,var(--a,var(--nudel)) 20%,var(--flaeche));color:var(--tinte);font-weight:600}
+.gekocht{display:flex;align-items:center;gap:8px;margin-top:18px;font-weight:700;color:var(--erbse)}
+/* Zwei Hälften wie auf dem Teller */
+.haelften{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:14px 0 0;font-size:16px;line-height:1.35}
+.haelften>div{--f:var(--nudel);padding:13px 14px;border-radius:6px 22px 22px 6px;background:var(--nudel-hell);box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--f) var(--kontur),transparent)}
+.haelften>div:first-child{--f:var(--erbse);border-radius:22px 6px 6px 22px;background:var(--erbse-hell)}
+.haelften b{display:block;margin-bottom:2px}
+.tage{margin:0 -16px;padding:10px 16px 0;overflow-x:clip}
+.tag{position:relative;display:grid;grid-template-columns:96px 1fr 46px;gap:14px;align-items:center;min-height:92px;padding:0 6px 0 0;margin-bottom:16px;border-radius:46px 28px 28px 46px;
+  background:radial-gradient(circle 190px at 46px 50%,color-mix(in oklab,var(--a) 92%,var(--flaeche)) 22%,color-mix(in oklab,var(--a) 26%,var(--flaeche)) 46%,transparent),color-mix(in oklab,color-mix(in oklab,var(--b) var(--anteil),var(--zweit)) 12%,var(--flaeche));box-shadow:0 10px 24px -16px var(--schatten)}
+.tag.frei{background:color-mix(in oklab,var(--flaeche) 60%,transparent);box-shadow:none}
+.tag.frei .teller{opacity:.55}
+.tag .platte{width:104px;margin:-8px 0 -8px -4px;z-index:1;box-shadow:0 8px 16px -5px var(--schatten)}
+.tag .nadel{width:30px;height:30px;right:-3px;top:-1px}
+.tag .nadel .ico{width:16px;height:16px}
+.tag h3{font:700 19px/1.14 var(--titel);margin-top:1px;text-wrap:balance}
+.tag .oeffnen{display:block;width:100%;min-height:64px;padding:12px 0}
+.summe{margin:26px 0 16px}
+.summe b{font-size:20px}
+.balken{height:12px;border-radius:6px;background:color-mix(in oklab,var(--kante) 30%,transparent);overflow:hidden;margin:6px 0 0;box-shadow:inset 0 1px 3px var(--schatten)}
+.balken i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--nudel),#8CC152)}
+.balken.drueber i{background:var(--tomate)}
+
+/* ---------- Listen ---------- */
+.abt{margin:26px 0 8px;font:700 20px/1.2 var(--titel)}
+.liste,.flaeche,.person{background:color-mix(in oklab,var(--flaeche) 88%,transparent);border-radius:26px;box-shadow:0 12px 30px -22px var(--schatten)}
+.liste{padding:4px 8px 4px 14px}
+.liste>li{display:flex;align-items:center;gap:12px;min-height:62px;padding:7px 0}
+.liste>li+li{border-top:1px solid var(--linie)}
+.liste .text{flex:1;min-width:0}
+.liste button.text{min-height:48px;display:flex;flex-direction:column;justify-content:center}
+.liste .text b{display:block;line-height:1.25}
+.liste .text small{display:block;font-size:15px;color:var(--leise);line-height:1.3;overflow-wrap:anywhere}
+.liste .text small.eilt{color:var(--tomate);font-weight:600}
+.bild{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 18px/1 var(--titel);color:var(--haupt);background:color-mix(in oklab,var(--haupt-hell) 62%,var(--flaeche));box-shadow:inset 0 2px 5px var(--schatten)}
+.bild svg{width:30px;height:30px;overflow:visible}
+.menge{display:flex;align-items:center;flex:none}
+.menge span{min-width:56px;text-align:center;font-weight:600}
+.menge .rund{width:44px;height:44px}
+.haken{display:flex;align-items:center;gap:14px;flex:1;min-height:48px;width:100%;padding-right:8px}
+.haken i{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--haupt);flex:none;display:grid;place-items:center;color:var(--auf-haupt)}
+.haken[aria-checked=true] i{background:linear-gradient(120deg,var(--k1),var(--k2));border-color:transparent;box-shadow:0 0 14px -2px var(--k1)}
+.haken[aria-checked=true] b{text-decoration:line-through;opacity:.6}
+.haken .ico{width:18px;height:18px;stroke-width:3.5;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .2s ease-out}
+.haken[aria-checked=true] .ico{stroke-dashoffset:0}
+.haken b{transition:opacity .2s}
+.rechts{text-align:right;flex:none;max-width:38%}
+.wahl{position:relative;display:inline-flex;align-items:center;color:var(--haupt)}
+.wahl select{width:auto;min-height:44px;margin:-10px 0;border:0;border-radius:8px;background:none;box-shadow:none;padding:0 24px 0 2px;font-weight:700;appearance:none}
+.wahl option{color:var(--tinte);background:var(--flaeche)}
+.wahl .ico{position:absolute;right:2px;width:18px;height:18px;stroke-width:2.6;pointer-events:none}
+#wagen:not(:empty){margin-top:18px}
+#wagen .balken{margin:0 0 6px}
+#wagen i{transform-origin:0 50%;transition:transform .3s var(--weich)}
+#wagen span{font-size:15px;color:var(--leise)}
+.fuss{position:sticky;bottom:calc(98px + env(safe-area-inset-bottom));margin-top:18px;z-index:3}
+
+/* ---------- Felder ---------- */
+label,.feldname{display:block;font-weight:700;margin:16px 0 6px}
+input[type=text],input[type=search],input[type=number],input[type=date],select,textarea{width:100%;min-height:52px;border:1.5px solid var(--kante);border-radius:18px;background:var(--feld);padding:10px 16px;font-size:17px;box-shadow:inset 0 2px 6px -2px var(--schatten)}
+textarea{min-height:130px;resize:vertical;line-height:1.4}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--haupt);box-shadow:0 0 0 4px color-mix(in oklab,var(--haupt) 24%,transparent)}
+input[type=checkbox]{accent-color:var(--haupt)}
+.suche{display:flex;gap:8px}
+.suche input{flex:1;min-width:0}
+.vorschlag{background:var(--flaeche);border-radius:20px;margin-top:6px;overflow:hidden;box-shadow:0 14px 30px -16px var(--schatten)}
+.vorschlag button{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:50px;align-items:center;padding:6px 16px}
+.vorschlag button+button{border-top:1px solid var(--linie)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips.zeile{flex-wrap:nowrap;overflow-x:auto;margin:12px -16px 0;padding:2px 16px 8px;scrollbar-width:none}
+.chips.zeile::-webkit-scrollbar{display:none}
+.chip{min-height:44px;padding:0 16px;border-radius:22px;background:var(--flaeche);font-weight:600;font-size:16px;display:inline-flex;align-items:center;gap:7px;flex:none;box-shadow:0 4px 12px -8px var(--schatten)}
+.chip .bild{width:34px;height:34px;margin-left:-11px;font-size:16px}
+.chip .bild svg{width:24px;height:24px}
+.chip[aria-pressed=true]{background:linear-gradient(120deg,var(--k1),var(--k2));color:var(--auf-haupt);box-shadow:0 6px 14px -7px var(--k1)}
+.chip[aria-pressed=true] .bild{background:rgba(255,255,255,.86)}
+.person .chip{background:var(--haupt-hell);box-shadow:none}
+.chip.aus,.person .chip.aus{background:var(--tomate-hell);color:var(--tomate)}
+.chip.an,.person .chip.an{background:var(--erbse-hell);color:var(--erbse)}
+
+/* ---------- Kochbuch: der Teller ragt aus seiner Kachel ---------- */
+.karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:54px 14px;margin-top:58px}
+.karte{display:flex;flex-direction:column;position:relative;width:100%;border-radius:28px;padding:0 14px 16px;
+  background:radial-gradient(112% 74% at 50% 10%,color-mix(in oklab,var(--a) 82%,var(--flaeche)) 12%,color-mix(in oklab,var(--a) var(--kachel),var(--flaeche)) 62%,color-mix(in oklab,color-mix(in oklab,var(--b) var(--anteil),var(--zweit)) 14%,var(--flaeche)));box-shadow:0 16px 30px -20px var(--schatten)}
+.karte .teller{width:88%;margin:-40px auto 12px;border-radius:50%;box-shadow:0 12px 20px -8px var(--schatten)}
+.karte h3{font:700 18px/1.14 var(--titel);text-wrap:balance;hyphens:auto}
+.karte .fakten{gap:0 10px;color:color-mix(in oklab,var(--tinte) 84%,transparent)}
+.dreier{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:38px 10px;margin:40px 0 18px}
+.dreier .karte{padding:0 9px 12px;border-radius:22px}
+.dreier .karte .teller{width:100%;margin-top:-28px}
+.dreier .karte h3{font-size:16px;hyphens:auto;overflow-wrap:anywhere}
+.flaeche{padding:18px;margin-bottom:10px}
+
+/* ---------- Dialoge ---------- */
+dialog{border:0;padding:0;color:inherit;width:100%;max-width:620px;max-height:none;height:100dvh;margin:0 auto;overflow-y:auto;overscroll-behavior:contain;
+  background:radial-gradient(100% 50% at 0 0,color-mix(in oklab,var(--a,var(--nudel)) 30%,transparent),transparent 75%),radial-gradient(80% 44% at 100% 0,color-mix(in oklab,color-mix(in oklab,var(--b,var(--k1)) var(--anteil),var(--zweit)) 24%,transparent),transparent 75%),var(--grund)}
+dialog::backdrop{background:rgba(32,6,24,.56)}
+dialog.blatt{height:fit-content;max-height:88dvh;margin:auto auto 0;border-radius:32px 32px 0 0}
+.dkopf{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 10px 8px 18px}
+.dkopf::before{content:"";position:absolute;z-index:-1;inset:0 0 -16px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask:linear-gradient(#000 64%,transparent);mask:linear-gradient(#000 64%,transparent)}
+dialog.blatt .dkopf{padding-top:14px}
+.dkopf h2{font-size:24px}
+.dinhalt{padding:8px 18px calc(28px + env(safe-area-inset-bottom))}
+.dfuss{position:sticky;bottom:0;z-index:4;padding:12px 16px calc(14px + env(safe-area-inset-bottom));display:flex;gap:10px;border-top:1px solid var(--glas-rand)}
+.dfuss .k{flex:1}
+/* Rezept: die Bühne reicht bis an den Rand, der Schließen-Knopf schwebt darüber */
+.rezeptblatt .dkopf{height:0;padding:0 12px;align-items:flex-start;pointer-events:none}
+.rezeptblatt .dkopf::before{display:none}
+.rezeptblatt .dkopf .rund{pointer-events:auto;margin:calc(12px + env(safe-area-inset-top)) 0 0 auto;background:color-mix(in oklab,var(--flaeche) 86%,transparent);box-shadow:0 4px 14px -2px var(--schatten)}
+.rezeptblatt .dinhalt{padding-top:0}
+.rezept .buehne{margin:0 -18px}
+.zutliste li{display:grid;grid-template-columns:92px 1fr auto;gap:10px;padding:10px 0;align-items:baseline}
+.zutliste li+li{border-top:1px solid var(--linie)}
+.zutliste .menge-t{font-weight:700;text-align:right}
+.zutliste .st{font-size:15px;color:var(--tomate);font-weight:600}
+.zutliste .st.da{color:var(--erbse)}
+.schritte li{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;padding:10px 0}
+.schritte li>b{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:800 20px/1 var(--titel);color:var(--haupt);background:var(--haupt-hell)}
+.optionen button{display:flex;width:100%;align-items:center;gap:14px;min-height:58px;font-weight:600;border-bottom:1px solid var(--linie)}
+.optionen button:last-child{border:0}
+.optionen .ico{color:var(--haupt)}
+.dreier+.optionen{margin-top:4px;border-top:1px solid var(--linie)}
+
+/* Kochmodus: groß genug, um vom Herd aus zu lesen. Das Licht kommt von unten, wie vom Herd */
+.kochen{display:flex;flex-direction:column;background:radial-gradient(130% 46% at 50% 104%,color-mix(in oklab,var(--a,var(--nudel)) 54%,transparent),transparent 78%),var(--grund)}
+.kochen:not([open]){display:none}
+.kochen .dfuss{background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.kochen .dinhalt{flex:1;padding-top:22px}
+.kochen .schritt{font-size:clamp(26px,7.2vw,36px);line-height:1.3;text-wrap:pretty}
+.kochen .stand{display:flex;gap:6px;padding:2px 18px 0}
+.kochen .stand i{flex:1;height:10px;border-radius:5px;background:color-mix(in oklab,var(--kante) 36%,transparent)}
+.kochen .stand i.an{background:linear-gradient(90deg,var(--k1),var(--k2));box-shadow:0 0 12px -1px var(--k1)}
+.kochen .schritt+.haelften,.brauche+.haelften{margin-top:24px}
+.brauche{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px;font-size:18px}
+.brauche li{padding:9px 16px;border-radius:18px;background:color-mix(in oklab,var(--a,var(--nudel)) 22%,var(--flaeche))}
+.brauche b{margin-right:7px}
+
+.gesichter{display:flex;gap:8px}
+.gesichter button{min-height:50px;padding:0 10px;border-radius:18px;background:var(--flaeche);font-weight:600;flex:1;text-align:center;font-size:16px;box-shadow:0 4px 12px -8px var(--schatten)}
+.gesichter button[aria-pressed=true]{background:linear-gradient(120deg,var(--k1),var(--k2));color:var(--auf-haupt)}
+.person{padding:4px 18px 18px;margin-bottom:12px}
+.klapp{padding:0 18px}
+.klapp[open]{padding-bottom:18px}
+.klapp summary{display:flex;align-items:center;gap:14px;min-height:74px;cursor:pointer;list-style:none}
+.klapp summary::-webkit-details-marker{display:none}
+.klapp summary span{flex:1;min-width:0}
+.klapp summary b{display:block;font-size:19px;line-height:1.25}
+.klapp summary small{font-size:15px;color:var(--leise)}
+.klapp summary .ico{color:var(--haupt);transition:transform .2s}
+.klapp[open] summary .ico{transform:rotate(180deg)}
+.klapp label:first-of-type{margin-top:4px}
+/* Kleiner Teller: welche Hälfte isst diese Person? */
+.seite{width:42px;height:42px;border-radius:50%;flex:none;border:6px solid #FFF9F7;box-shadow:0 3px 9px -2px var(--schatten);background:linear-gradient(90deg,#7DB84A 47%,#FFF9F7 47% 53%,var(--nudel) 53%)}
+.seite.gemuese{background:#7DB84A}
+.seite.nudeln{background:var(--nudel)}
+.seitenform{display:flex;gap:10px}
+.seitenform input{flex:1;min-width:0}
+.quelle{margin-top:10px}
+.quelle a{color:var(--haupt);font-weight:700}
+.fehler{color:var(--tomate);font-weight:600;margin-top:10px}
+
+/* Inhalt blendet unter der schwebenden Leiste aus */
+body::after{content:"";position:fixed;z-index:4;left:0;right:0;bottom:0;height:calc(84px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(transparent,color-mix(in oklab,var(--grund) 92%,transparent) 72%)}
+
+/* ---------- Leiste: schwebendes Glas, die Blase wandert zum Reiter ---------- */
+#tabs{position:fixed;z-index:5;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;border:1px solid var(--glas-rand);border-radius:28px;display:flex;padding:6px;box-shadow:0 16px 36px -12px var(--schatten)}
+.blase{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/5);border-radius:22px;background:linear-gradient(120deg,var(--k1),var(--k2));box-shadow:0 8px 20px -6px var(--k1),inset 0 1.5px 0 rgba(255,255,255,.38);transform:translateX(calc(var(--n,0)*100%));transition:transform .34s cubic-bezier(.3,1.25,.5,1)}
+#tabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:58px;font-size:14px;font-weight:600;color:var(--tinte);border-radius:22px;position:relative;transition:color .2s}
+#tabs button[aria-current=page]{color:var(--auf-haupt)}
+#tabs em{position:absolute;top:2px;left:calc(50% + 6px);min-width:21px;height:21px;border-radius:11px;background:var(--nudel);color:#2E0F24;font:700 13px/21px var(--text);text-align:center;padding:0 5px}
+#toast{position:fixed;z-index:9;left:50%;bottom:calc(98px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#2E0F24;color:#FFF2EE;border-radius:20px;padding:8px 18px;min-height:52px;display:flex;gap:14px;align-items:center;opacity:0;pointer-events:none;transition:.22s var(--weich);width:max-content;max-width:calc(100vw - 32px);box-shadow:0 14px 30px -10px var(--schatten),inset 0 0 0 1px rgba(255,214,226,.18)}
+#toast.an{opacity:1;transform:translate(-50%,0)}
+#toast.an button{pointer-events:auto}
+[data-ki]~#toast{bottom:calc(16px + env(safe-area-inset-bottom))}
+#toast button{font-weight:700;color:#FFC24B;min-height:44px}
+
+/* ---------- Bewegung ---------- */
+@media (prefers-reduced-motion:no-preference){
+  .neu .teller{animation:servieren .46s var(--weich) backwards;animation-delay:calc(var(--i,0)*45ms)}
+  .neu .stueck{animation:streuen .6s cubic-bezier(.3,1.3,.5,1) backwards;animation-delay:calc(.08s + var(--t)*.12s)}
+  @keyframes servieren{from{transform:translateX(calc(var(--rx,0)*70%)) rotate(calc(var(--rx,-1)*70deg)) scale(.86);opacity:0}}
+  @keyframes streuen{from{scale:.2;opacity:0}}
+  dialog[open]{animation:hoch .22s ease-out}
+  dialog.blatt[open]{animation:blatt .28s var(--weich)}
+  dialog[open]::backdrop{animation:auf .2s}
+  dialog.gleit[open]{animation:none}
+  @keyframes hoch{from{transform:translateY(24px);opacity:0}}
+  @keyframes blatt{from{transform:translateY(60%)}}
+  @keyframes auf{from{opacity:0}}
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
+  ::view-transition-group(teller){animation-duration:.36s;animation-timing-function:var(--weich)}
+  /* Tiefe beim Scrollen: läuft ohne JavaScript im Browser selbst. Wer das nicht kann, sieht ein stehendes Bild */
+  @supports (animation-timeline:scroll()){
+    .buehne .platte{animation:sinken linear both;animation-timeline:scroll();animation-range:0 420px}
+    .stueck{animation:heben linear both;animation-timeline:scroll();animation-range:0 420px}
+    .neu .stueck{animation:streuen .6s cubic-bezier(.3,1.3,.5,1) backwards,heben linear both;animation-timeline:auto,scroll();animation-range:normal,0 420px;animation-delay:calc(.08s + var(--t)*.12s),0s}
+    @keyframes sinken{to{translate:0 60px;scale:.94}}
+    @keyframes heben{to{translate:0 calc(90px - var(--t)*210px)}}
+  }
+}
+
+/* ---------- Aussehen wählen ---------- */
+.designs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.designs button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 8px 12px;border-radius:24px;background:var(--flaeche);font-weight:700;text-align:center;box-shadow:0 10px 24px -18px var(--schatten);transition:transform .14s var(--weich)}
+.designs button:active{transform:scale(.96)}
+.designs button[aria-pressed=true]{outline:3px solid var(--haupt);outline-offset:0}
+.designs i{display:grid;place-items:end center;width:100%;height:76px;border-radius:17px;overflow:hidden}
+.designs .hell i,.designs .dunkel i{place-items:center;background:radial-gradient(circle,#fff 0 22px,transparent 23px),radial-gradient(circle at 50% 50%,#EE7B62 20px,transparent 52px),linear-gradient(135deg,#FBD9B8,#F7C6D4)}
+.designs .dunkel i{background:radial-gradient(circle,#fff 0 22px,transparent 23px),radial-gradient(circle at 50% 50%,#D43F2C 22px,transparent 56px),#2A0F24}
+.designs .amy i{background:#DDEDE5}
+.designs .hund{width:88px}
+
+/* ---------- Amy, der Küchenhund (Bilder in amy/) ---------- */
+.hund{display:block;width:100%;height:auto;transform-origin:50% 100%}
+.hundplatz{display:block;position:relative;border-radius:24px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hundplatz.gross{width:min(50vw,214px,25vh);margin:0 auto}
+.hundplatz.gross:has(.schlaeft){width:min(74vw,290px)}
+.buehne .hundplatz.gross{margin-bottom:26px}
+.hundplatz.rand{position:absolute;right:10px;bottom:100%;width:122px}
+.hundplatz.lang{width:min(70%,230px);margin:0 auto 14px}
+.dinhalt .hundplatz.gross{width:170px;margin-bottom:16px}
+/* Streicheln: Amy schmiegt sich an, zwei Herzen steigen auf */
+.hundplatz::before,.hundplatz::after{content:"";position:absolute;z-index:1;top:2%;left:18%;width:24px;height:24px;opacity:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21C5 15.5 2 12 2 8a5 5 0 0 1 10-1.5A5 5 0 0 1 22 8c0 4-3 7.5-10 13z' fill='%23E8849C' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E") center/contain no-repeat}
+.hundplatz::after{left:62%;width:18px;height:18px}
+@media (prefers-reduced-motion:no-preference){
+  .wedelt .hund{animation:schmiegen .9s var(--weich)}
+  .hundplatz.wedelt::before{animation:herz 1.1s ease-out}
+  .hundplatz.wedelt::after{animation:herz 1.1s .16s ease-out}
+  @keyframes schmiegen{0%,100%{transform:none}18%{transform:scale(1.04,.95)}38%{transform:scale(.985,1.025) rotate(-3deg)}58%{transform:rotate(3deg)}78%{transform:rotate(-1.5deg)}}
+  @keyframes herz{0%{opacity:0;transform:translateY(14px) scale(.4)}25%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translateY(-34px) scale(1)}}
+}
+@media (prefers-reduced-motion:reduce){.hundplatz.wedelt::before{opacity:1}}
+
+/* ---------- Design „Amy“: Farben aus ihrem Halstuch, Napf und Fell, alles wie aus weichem Ton gedrückt.
+   Erhaben = antippen, eingedrückt = gewählt oder zum Ausfüllen ---------- */
+:root[data-design=amy]{
+  --grund:#E9F1ED; --flaeche:#EFF6F2; --glas:#EDF4F0; --glas-rand:rgba(255,255,255,.9); --feld:#E4EDE8;
+  --tinte:#48302B; --leise:#6B5650; --linie:#D3E0D9; --kante:#74877F;
+  --haupt:#963B58; --haupt-hell:#F6DDE2; --auf-haupt:#4A2228; --k1:#F8BCC9; --k2:#FAD2B3;
+  --erbse:#2F6A4C; --erbse-hell:#D3EBDD; --nudel:#F0BE7A; --nudel-hell:#FBE9CF; --tomate:#A53A32; --tomate-hell:#F9D9D2;
+  --schatten:rgba(104,134,122,.34); --kraft:20%; --zweit:#F8BCC9; --anteil:60%;
+  --tief:rgba(128,158,146,.42); --hoch:#FFFFFF;
+  --erhaben:6px 6px 14px var(--tief),-6px -6px 14px var(--hoch); --knopf:4px 4px 9px var(--tief),-4px -4px 9px var(--hoch); --mulde:inset 3px 3px 7px var(--tief),inset -3px -3px 7px var(--hoch);
+}
+[data-design=amy] .licht{opacity:.3}
+[data-design=amy] .buehne .platte{box-shadow:10px 14px 26px var(--tief),-8px -8px 20px rgba(255,255,255,.9),0 0 34px -4px color-mix(in oklab,var(--a) 30%,transparent)}
+[data-design=amy] :is(.tafel,#tabs,.dfuss){-webkit-backdrop-filter:none;backdrop-filter:none}
+[data-design=amy] :is(.tafel,.liste,.flaeche,.person,.designs button){background:var(--flaeche);box-shadow:var(--erhaben)}
+[data-design=amy] .tafel{border:0;box-shadow:6px 10px 18px var(--tief),-6px -4px 14px rgba(255,255,255,.75)}
+[data-design=amy] #tabs{border:0;box-shadow:5px 8px 20px var(--tief),-4px -4px 12px var(--hoch)}
+[data-design=amy] .blase{box-shadow:inset 2px 2px 6px rgba(190,96,112,.38),inset -2px -2px 6px rgba(255,255,255,.75)}
+[data-design=amy] :is(.k:not(.still,.weg),.rund.voll,.nadel){box-shadow:var(--knopf),inset 0 1.5px 0 rgba(255,255,255,.7)}
+[data-design=amy] .k.zwei{background:var(--flaeche)}
+[data-design=amy] :is(.k:not(.still,.weg),.rund.voll):active{box-shadow:inset 3px 3px 7px rgba(120,80,84,.3),inset -3px -3px 7px rgba(255,255,255,.6)}
+[data-design=amy] .dfuss{background:var(--grund);border:0;box-shadow:0 -8px 16px -10px var(--tief)}
+[data-design=amy] :is(.chip,.gesichter button){background:var(--flaeche);box-shadow:var(--knopf)}
+[data-design=amy] .chips.zeile{padding-block:8px 14px;margin-top:6px}
+[data-design=amy] :is(.chip,.gesichter button)[aria-pressed=true]{background:linear-gradient(120deg,var(--k1),var(--k2));color:var(--auf-haupt);box-shadow:inset 2px 2px 6px rgba(190,96,112,.38),inset -2px -2px 6px rgba(255,255,255,.75)}
+[data-design=amy] .chip[aria-pressed=true][style]{box-shadow:var(--knopf)}
+[data-design=amy] .chip.aus{background:var(--tomate-hell)}
+[data-design=amy] .chip.an{background:var(--erbse-hell)}
+[data-design=amy] .bild{background:var(--feld);box-shadow:var(--mulde)}
+[data-design=amy] .chip[aria-pressed=true] .bild{background:#FFF6F4;box-shadow:none}
+[data-design=amy] :is(input[type=text],input[type=search],input[type=number],input[type=date],select,textarea):not(.wahl select){box-shadow:var(--mulde)}
+[data-design=amy] :is(input,select,textarea):focus{box-shadow:var(--mulde),0 0 0 4px color-mix(in oklab,var(--haupt) 24%,transparent)}
+[data-design=amy] .balken{background:var(--feld);box-shadow:var(--mulde)}
+[data-design=amy] .haken i{box-shadow:var(--knopf)}
+[data-design=amy] .menge .rund{box-shadow:var(--knopf)}
+[data-design=amy] .menge .rund:active{box-shadow:var(--mulde)}
+[data-design=amy] .haelften>div{box-shadow:inset 2px 2px 6px rgba(120,120,90,.22),inset -2px -2px 6px rgba(255,255,255,.8)}
+[data-design=amy] .tafel .fakten span{background:var(--feld);box-shadow:var(--mulde)}
+[data-design=amy] .tag{background:color-mix(in oklab,var(--a) 15%,var(--flaeche));box-shadow:var(--erhaben)}
+[data-design=amy] .tag.frei{background:var(--feld);box-shadow:var(--mulde)}
+[data-design=amy] .karte{background:linear-gradient(color-mix(in oklab,var(--a) 30%,var(--flaeche)),color-mix(in oklab,var(--a) 9%,var(--flaeche)) 62%);box-shadow:var(--erhaben)}
+[data-design=amy] .karte:active{box-shadow:var(--mulde)}
+[data-design=amy] .stueck{filter:drop-shadow(0 5px 4px var(--schatten)) saturate(.72) brightness(1.08)}
+[data-design=amy] .stueck.vorn{filter:blur(1.5px) drop-shadow(0 8px 6px var(--schatten)) saturate(.72) brightness(1.08)}
+[data-design=amy] dialog{background:radial-gradient(100% 40% at 0 0,color-mix(in oklab,var(--a,var(--nudel)) 16%,transparent),transparent 75%),var(--grund)}
+[data-design=amy] dialog::backdrop{background:rgba(72,48,43,.42)}
+[data-design=amy] #toast{background:#48302B}
+[data-design=amy] .designs button[aria-pressed=true]{box-shadow:var(--mulde)}
+[data-design=amy] .schritte li>b{box-shadow:var(--knopf)}
+[data-design=amy] .kochen .stand i{box-shadow:var(--mulde)}
+[data-design=amy] .kochen .stand i.an{box-shadow:none;background:linear-gradient(90deg,#EE9BAE,#F3B584)}
+[data-design=amy] .brauche li{background:var(--flaeche);box-shadow:var(--knopf)}
+
+@media (min-width:900px){
+  body{padding:0 0 40px 130px}
+  body::after{display:none}
+  main{max-width:1060px;padding:36px 32px 40px}
+  [data-tab=woche] main{padding-top:0}
+  #tabs{top:20px;bottom:auto;left:20px;right:auto;width:100px;margin:0;flex-direction:column}
+  #tabs button{flex:none;height:74px}
+  .blase{bottom:auto;width:auto;right:6px;height:74px;transform:translateY(calc(var(--n,0)*100%))}
+  .wochenraster{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:44px;align-items:start}
+  .heute{position:sticky;top:0}
+  .wochenraster .buehne{overflow:visible}
+  .wochenraster>div,.wochenraster>.hinweis{margin-top:36px}
+  .kopf.mitte{margin-top:0}
+  .karten{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+  .fuss{bottom:20px}
+  #toast,[data-ki]~#toast{bottom:28px}
+  dialog,dialog.blatt{height:fit-content;max-height:92dvh;margin:auto;border-radius:32px}
+  dialog.kochen{height:80dvh}
+}

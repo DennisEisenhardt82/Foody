@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F9EDF0">
+<script>/* Gewähltes Aussehen vor dem ersten Bild setzen, sonst blitzt kurz das falsche auf */
+try { document.documentElement.dataset.design = localStorage.getItem("foody-design") || "hell"; } catch (e) { document.documentElement.dataset.design = "hell"; }</script>
+<title>Foody</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="description" content="Essensplaner für die Familie">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script src="daten.js" defer></script>
+<script src="teller.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="licht" aria-hidden="true"></div>
+<main id="app" tabindex="-1"></main>
+<nav id="tabs" aria-label="Bereiche"></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>Foody braucht JavaScript.</noscript>
+</body>
+</html>
