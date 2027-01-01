@@ -96,8 +96,12 @@ const SAMSTAG = 6;
 const wocheSteht = () => !!S.ab && Math.abs(tageBis(S.ab)) <= 6;
 const ab = () => wocheSteht() ? S.ab : heute();
 const planwoche = (a = ab()) => Array.from({ length: 7 }, (_, i) => plus(a, i)).filter(d => d >= heute());
-/* Alle Tage, die Foody zeigt: die nächsten sieben, oder bis zum Ende einer Woche, die erst noch beginnt */
-const tage = () => { const a = ab(), l = []; for (let d = heute(), e = plus(a > d ? a : d, 6); d <= e; d = plus(d, 1)) l.push(d); return l; };
+/* Alle Tage, die Foody zeigt: die nächsten sieben, oder bis zum Ende einer Woche, die erst noch beginnt. Steht dahinter noch ein Gericht, geht es bis dorthin. */
+const tage = () => {
+  const a = ab(), h = heute(), l = []; let e = plus(a > h ? a : h, 6);
+  for (const d in S.plan) if (d > e && tageBis(d) <= 12 && belegt(d)) e = d;
+  for (let d = h; d <= e; d = plus(d, 1)) l.push(d); return l;
+};
 const istOffen = d => { const p = S.plan[d]; return !(p && (p.fest || p.fertig || p.frei)); };
 const belegt = d => !!rez(S.plan[d]?.id);
 const bis = () => tage().includes(bisTag) ? bisTag : tage().at(-1);      // ohne eigene Wahl: alles, was geplant ist
@@ -242,11 +246,10 @@ function fuelle(offen, text, undo) {
   neuTage = new Set(offen); sichern(); render(); neuTage.clear();
   toast(text, undo);
 }
-/* Woche ab einem bestimmten Tag. Was in „aus“ steht, wird ausgesetzt. Gerichte, die schon dastehen, bleiben, nur leere Tage werden gefüllt. */
+/* Woche ab einem bestimmten Tag. Was in „aus“ steht, wird ausgesetzt. Gerichte, die schon dastehen, bleiben immer, auch
+   wenn sie jetzt vor oder nach der Woche liegen. Nur leere Tage werden gefüllt. */
 function planenAb(neu, aus) {
-  merke(); const alt = ab(), ende = plus(neu, 6);
-  if (alt > heute()) for (const d of tage()) if (d >= alt && (d < neu || d > ende) && S.plan[d]?.id && istOffen(d)) delete S.plan[d];      // die Woche hat noch nicht begonnen und zieht um
-  S.ab = neu;
+  merke(); S.ab = neu;
   for (const d of planwoche()) { const p = S.plan[d]; if (p?.fertig) continue; if (aus.has(d)) S.plan[d] = { frei: true }; else if (p?.frei) delete S.plan[d]; }
   fuelle(planwoche().filter(d => !S.plan[d]?.frei && !belegt(d)), neu === heute() ? "Plan steht." : `Plan steht ab ${wochentag(neu)}.`, true);
 }
@@ -316,7 +319,7 @@ function tagKlein(d, i) {
 }
 function vWoche() {
   const ts = tage(), a = ab(), rest = ts.slice(1), spaeter = a > heute(), davor = spaeter ? rest.filter(d => d < a) : [];
-  const gs = ts.filter(d => d >= a).map(d => S.plan[d]?.id && rez(S.plan[d].id)).filter(Boolean), geplant = ts.some(d => S.plan[d]);
+  const gs = ts.filter(d => d >= a).slice(0, 7).map(d => S.plan[d]?.id && rez(S.plan[d].id)).filter(Boolean), geplant = ts.some(d => S.plan[d]);
   const kosten = gs.reduce((s, r) => s + stand(r).kosten, 0);
   const z = t => gs.filter(t).length;
   const mix = [[z(r => r.art === "veggie"), "ohne Fleisch"], [z(r => r.art === "flex"), "Fleisch extra"], [z(r => r.art === "fisch"), "mit Fisch"], [z(r => r.base === "Nudeln"), "mit Nudeln"]].filter(x => x[0]).map(x => `${x[0]}× ${x[1]}`).join(", ");
