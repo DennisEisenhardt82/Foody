@@ -6,6 +6,12 @@ Wochenplan, Vorrat, Kochbuch und Einkaufsliste als kleine Web-App fürs Handy.
 - **Hosting:** Netlify, verbunden mit diesem Repo (`netlify.toml`)
 - **Amy:** der Küchenhund, in Blender modelliert. Modell und Anleitung in `werkstatt/`
 
+## Woche planen
+
+- **Woche planen** fragt jedes Mal nach dem ersten Tag und danach, welche Tage ausgesetzt werden. Vorausgewählt ist der Tag aus *Wir → Für alle* (anfangs Samstag).
+- **Neu mischen** tauscht nur die Gerichte der laufenden Planungswoche, angeheftete und ausgesetzte Tage bleiben.
+- Ein einzelner Tag lässt sich jederzeit über sein Tagesmenü aussetzen oder wieder aufnehmen.
+
 ## Anmeldung und Daten
 
 - Foody nutzt dieselbe Supabase-Datenbank und **dieselben Zugangsdaten wie das Cashboard** (`config.js`, der Schlüssel dort darf öffentlich sein). Einmal pro Gerät anmelden genügt.

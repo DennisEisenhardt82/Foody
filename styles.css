@@ -63,7 +63,9 @@ main{max-width:680px;margin:0 auto;padding:calc(26px + env(safe-area-inset-top))
 .kopf{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
 .kopf p{margin-top:6px}
 .kopf p.leise,.dinhalt>p.leise{color:color-mix(in oklab,var(--leise) 40%,var(--tinte))}
-.kopf.mitte{align-items:center;margin:30px -10px 8px 0}
+.wochenkopf{margin:30px 0 0;scroll-margin-top:calc(18px + env(safe-area-inset-top))}
+.wochenkopf+.tage{margin-top:8px}
+.knopfpaar+.tage{margin-top:14px}
 
 /* ---------- Knöpfe ---------- */
 .k{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;border-radius:18px;font-weight:700;text-align:center;text-decoration:none;color:var(--auf-haupt);
@@ -163,6 +165,14 @@ main{max-width:680px;margin:0 auto;padding:calc(26px + env(safe-area-inset-top))
 .haken .ico{width:18px;height:18px;stroke-width:3.5;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .2s ease-out}
 .haken[aria-checked=true] .ico{stroke-dashoffset:0}
 .haken b{transition:opacity .2s}
+/* Schalter: an heißt, an dem Tag wird gekocht */
+.schalter{display:flex;align-items:center;gap:14px;flex:1;min-height:48px;width:100%;padding-right:6px}
+.schalter i{position:relative;width:54px;height:32px;border-radius:16px;flex:none;background:color-mix(in oklab,var(--kante) 34%,var(--feld));box-shadow:var(--mulde)}
+.schalter i::before{content:"";position:absolute;inset:0;border-radius:16px;background:linear-gradient(120deg,var(--k1),var(--k2));opacity:0;transition:opacity .2s}
+.schalter i::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(40,10,25,.35);transition:transform .2s var(--weich)}
+.schalter[aria-checked=true] i::before{opacity:1}
+.schalter[aria-checked=true] i::after{transform:translateX(22px)}
+.schalter[aria-checked=false] b{color:var(--leise)}
 .rechts{text-align:right;flex:none;max-width:38%}
 .wahl{position:relative;display:inline-flex;align-items:center;color:var(--haupt)}
 .wahl select{width:auto;min-height:44px;margin:-10px 0;border:0;border-radius:8px;background:none;box-shadow:none;padding:0 24px 0 2px;font-weight:700;appearance:none}
@@ -239,6 +249,7 @@ dialog.blatt .dkopf{padding-top:14px}
 .optionen button{display:flex;width:100%;align-items:center;gap:14px;min-height:58px;font-weight:600;border-bottom:1px solid var(--linie)}
 .optionen button:last-child{border:0}
 .optionen .ico{color:var(--haupt)}
+.dinhalt>.k.breit+.dreier{margin-top:48px}
 .dreier+.optionen{margin-top:4px;border-top:1px solid var(--linie)}
 
 /* Kochmodus: groß genug, um vom Herd aus zu lesen. Das Licht kommt von unten, wie vom Herd */
@@ -418,7 +429,7 @@ dialog.blatt .dkopf{padding-top:14px}
   .heute{position:sticky;top:0}
   .wochenraster .buehne{overflow:visible}
   .wochenraster>div,.wochenraster>.hinweis{margin-top:36px}
-  .kopf.mitte{margin-top:0}
+  .wochenkopf:first-child{margin-top:0}
   .karten{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
   #toast,[data-ki]~#toast{bottom:28px}
   dialog,dialog.blatt{height:fit-content;max-height:92dvh;margin:auto;border-radius:32px}
@@ -438,7 +449,6 @@ dialog.blatt .dkopf{padding-top:14px}
 /* ---------- Handy: neben der schmalen Leiste links ist weniger Platz ---------- */
 @media (max-width:429px){
   h2{font-size:22px}
-  .kopf.mitte h2{font-size:20px}
   .tag{grid-template-columns:78px minmax(0,1fr) 40px;gap:10px}
   .tag .platte{width:88px;margin-left:-6px}
   .tag h3{font-size:18px;hyphens:auto;overflow-wrap:break-word}

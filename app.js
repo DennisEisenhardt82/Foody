@@ -25,7 +25,10 @@ const euro = v => v.toLocaleString("de-DE", { style: "currency", currency: "EUR"
 const betrag = t => { t = t.replace(/[€\s]/g, ""); t = t.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t; return /^\d{1,6}(\.\d{1,2})?$/.test(t) ? +t : 0; };
 const ca = v => "ca. " + Math.round(v).toLocaleString("de-DE") + " €";
 const tagKurz = s => alsDatum(s).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" });
-const tagLang = s => s === heute() ? "Heute" : s === plus(heute(), 1) ? "Morgen" : alsDatum(s).toLocaleDateString("de-DE", { weekday: "long" });
+const wochentag = s => alsDatum(s).toLocaleDateString("de-DE", { weekday: "long" });
+const datumKurz = s => alsDatum(s).toLocaleDateString("de-DE", { day: "numeric", month: "numeric" });
+const tagName = s => s === heute() ? "Heute" : s === plus(heute(), 1) ? "Morgen" : wochentag(s);
+const tagLang = s => tagName(s) + (tageBis(s) > 6 ? ` (${datumKurz(s)})` : "");      // ab dem achten Tag gibt es jeden Wochentag zweimal
 const ICO = {
   woche: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/>',
   vorrat: '<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M5 10h14M9 5.500v2M9 13.500v3"/>',
@@ -83,11 +86,19 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 let vorher = null;
 const merke = () => { vorher = JSON.stringify(S); };
 
-let tab = "woche", filter = new Set(), suchtext = "", bisTag = plus(heute(), 6), neuTage = new Set();
+let tab = "woche", filter = new Set(), suchtext = "", bisTag = null, neuTage = new Set();
 const zut = id => ZUTATEN[id] || S.custom[id] || { id, n: id, d: "sonst", u: "", p: 1, e: 0 };
 const alle = () => [...GERICHTE, ...S.eigene];
 const rez = id => alle().find(r => r.id === id);
-const tage = () => Array.from({ length: 7 }, (_, i) => plus(heute(), i));
+/* Die Planungswoche: sieben Tage ab dem Tag, den ihr euch ausgesucht habt (S.ab). Ohne eine laufende Woche zählt ab heute.
+   S.ab und S.wochenstart stehen absichtlich nicht in START, sonst hält der Abgleich den leeren Wert für eine Änderung. */
+const SAMSTAG = 6;
+const ab = () => S.ab && Math.abs(tageBis(S.ab)) <= 6 ? S.ab : heute();
+const planwoche = (a = ab()) => Array.from({ length: 7 }, (_, i) => plus(a, i)).filter(d => d >= heute());
+/* Alle Tage, die Foody zeigt: die nächsten sieben, oder bis zum Ende einer Woche, die erst noch beginnt */
+const tage = () => { const a = ab(), l = []; for (let d = heute(), e = plus(a > d ? a : d, 6); d <= e; d = plus(d, 1)) l.push(d); return l; };
+const istOffen = d => { const p = S.plan[d]; return !(p && (p.fest || p.fertig || p.frei)); };
+const bis = () => tage().includes(bisTag) ? bisTag : tage().at(-1);      // ohne eigene Wahl: alles, was geplant ist
 const faktor = () => S.leute.length / 4;
 
 /* ------------------------------------------------------------------ Mengen */
@@ -199,7 +210,7 @@ function punkte(r, tag, umfeld, verbraucht) {
   const andere = Object.entries(umfeld).filter(([d]) => d !== tag).map(([d, id]) => [d, rez(id)]).filter(x => x[1]);
   if (andere.some(([, a]) => a.id === r.id)) p -= 200;
   for (const [d, a] of andere) if (Math.abs(alsDatum(d) - alsDatum(tag)) < 1.5 * 864e5 && a.base === r.base) p -= 16;
-  const zaehl = t => andere.filter(([, a]) => t(a)).length;
+  const a0 = ab(), zaehl = t => andere.filter(([d, a]) => (d >= a0) === (tag >= a0) && t(a)).length;      // Reste der alten Woche zählen nicht mit
   if (zaehl(a => a.base === r.base) >= 2) p -= 12;
   if (r.art === "fleisch" && zaehl(a => a.art === "fleisch") >= 2) p -= 18;
   if (r.art === "fisch") p += zaehl(a => a.art === "fisch") ? -14 : 7;
@@ -216,14 +227,22 @@ function besteListe(tag, nicht = [], zufall = 14, n = 1) {
     .map(r => [punkte(r, tag, u, v) + Math.random() * zufall, r]).sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]);
 }
 const bestes = (tag, nicht, zufall) => besteListe(tag, nicht, zufall)[0];
-function planen() {
-  merke(); document.documentElement.style.removeProperty("--rx");
-  const offen = tage().filter(d => { const p = S.plan[d]; return !(p && (p.fest || p.fertig || p.frei)); });
+function planen(text) {
+  if (!text) merke(); document.documentElement.style.removeProperty("--rx");
+  const offen = planwoche().filter(istOffen);
   for (const [id, n] of gesehen) gesehen.set(id, n * .6);
   offen.forEach(d => { const id = S.plan[d]?.id; if (id) gesehen.set(id, (gesehen.get(id) || 0) + 1); delete S.plan[d]; });
   for (const d of offen) { const r = bestes(d); if (r) S.plan[d] = { id: r.id, h: [r.id], p: 0 }; }
   neuTage = new Set(offen); sichern(); render(); neuTage.clear();
-  toast(offen.length ? "Plan steht." : "Alle Tage sind festgehalten.", !!offen.length);
+  toast(text || (offen.length ? "Plan steht." : "Alle Tage sind festgehalten."), !!(text || offen.length));
+}
+/* Neue Woche ab einem bestimmten Tag. Was in „aus“ steht, wird ausgesetzt. */
+function planenAb(neu, aus) {
+  merke(); const alt = ab(), ende = plus(neu, 6);
+  if (alt > heute()) for (const d of tage()) if (d >= alt && (d < neu || d > ende) && S.plan[d]?.id && istOffen(d)) delete S.plan[d];      // die Woche hat noch nicht begonnen und zieht um
+  S.ab = neu;
+  for (const d of planwoche()) { const p = S.plan[d]; if (p?.fertig) continue; if (aus.has(d)) S.plan[d] = { frei: true }; else if (p?.frei) delete S.plan[d]; }
+  planen(neu === heute() ? "Plan steht." : `Plan steht ab ${wochentag(neu)}.`);
 }
 function blaettern(tag, richtung) {
   const p = S.plan[tag]; if (!p || p.fertig || p.frei) return;
@@ -238,7 +257,7 @@ function blaettern(tag, richtung) {
 /* ------------------------------------------------------------------ Einkaufsliste */
 function einkauf() {
   const m = new Map(), f = faktor();
-  for (let d = heute(); d <= bisTag; d = plus(d, 1)) {
+  for (let d = heute(), e = bis(); d <= e; d = plus(d, 1)) {
     const p = S.plan[d], r = p && !p.fertig && !p.frei && rez(p.id); if (!r) continue;
     for (const z of r.zut) { const e = m.get(z.id) || { m: 0, r: [] }; e.m += z.m * f; if (!e.r.includes(r.name)) e.r.push(r.name); m.set(z.id, e); }
   }
@@ -274,7 +293,7 @@ const buehne = (teller, drum = "") => `<div class="buehne">${drum}${teller}</div
 function tagGross(d, leerePlanung) {
   const p = S.plan[d] || {}, r = p.id && rez(p.id), wann = `<p class="wann">Heute, ${tagKurz(d)}</p>`;
   if (!r) return `<section class="heute">${buehne(hund(p.frei ? "schlaeft" : "wartet", "gross") || `<div class="platte">${leer()}</div>`)}<div class="tafel">${wann}<h1>${p.frei ? "Die Küche bleibt kalt" : "Was gibt's?"}</h1>
-    ${leerePlanung ? `<p class="leise satz">Foody plant euch sieben Hauptgerichte, passend zu Vorrat und Geschmack.</p><div class="knopfpaar"><button class="k" data-a="planen">Woche planen</button><button class="k zwei" data-a="aussuchen" data-v="${d}">Selbst wählen</button></div>`
+    ${leerePlanung ? `<p class="leise satz">Foody plant euch sieben Tage, passend zu Vorrat und Geschmack. Wann es losgeht und welcher Tag ausfällt, sucht ihr aus.</p><div class="knopfpaar"><button class="k" data-a="vorhaben">Woche planen</button><button class="k zwei" data-a="aussuchen" data-v="${d}">Selbst wählen</button></div>`
     : `<div class="knopfpaar"><button class="k zwei" data-a="tagmenue" data-v="${d}">Gericht für heute wählen</button></div>`}</div></section>`;
   return `<section class="heute ${neuTage.has(d) ? "neu" : ""}" style="${farbe(r)}" ${p.fertig ? "" : `data-wisch="${d}"`}>${buehne(`<button class="platte" data-a="rezept" data-v="${r.id}" aria-label="${esc(r.name)} öffnen">${teller(r)}${nadel(p)}</button>`, streu(r))}
     <div class="tafel">${hund(p.fertig ? "satt" : "guckt", "rand")}${wann}<h1>${esc(r.name)}</h1>${fakten(r)}
@@ -282,7 +301,7 @@ function tagGross(d, leerePlanung) {
 }
 function tagKlein(d, i) {
   const p = S.plan[d] || {}, r = p.id && rez(p.id);
-  const kopf = `<span class="leise klein">${tagLang(d)}, ${alsDatum(d).toLocaleDateString("de-DE", { day: "numeric", month: "numeric" })}</span>`;
+  const kopf = `<span class="leise klein">${tagName(d)}, ${datumKurz(d)}</span>`;
   if (!r) return `<li class="tag frei"><div class="platte">${leer()}</div><button class="oeffnen" data-a="tagmenue" data-v="${d}">${kopf}<h3>${p.frei ? "Wird nicht gekocht" : "Noch frei"}</h3></button><button class="rund" data-a="tagmenue" data-v="${d}" aria-label="Gericht für ${fuerTag(d)} wählen">${ico("plus")}</button></li>`;
   const s = stand(r);
   return `<li class="tag ${neuTage.has(d) ? "neu" : ""}" style="--i:${i};${farbe(r)}" data-wisch="${d}"><button class="platte" data-a="rezept" data-v="${r.id}" tabindex="-1" aria-hidden="true">${teller(r)}${nadel(p)}</button>
@@ -290,14 +309,18 @@ function tagKlein(d, i) {
     <button class="rund" data-a="tagmenue" data-v="${d}" aria-label="Anderes Gericht für ${fuerTag(d)}">${ico("tausch")}</button></li>`;
 }
 function vWoche() {
-  const ts = tage(), gs = ts.map(d => S.plan[d]?.id && rez(S.plan[d].id)).filter(Boolean), geplant = ts.some(d => S.plan[d]);
+  const ts = tage(), a = ab(), rest = ts.slice(1), spaeter = a > heute(), davor = spaeter ? rest.filter(d => d < a) : [];
+  const gs = ts.filter(d => d >= a).map(d => S.plan[d]?.id && rez(S.plan[d].id)).filter(Boolean), geplant = ts.some(d => S.plan[d]);
   const kosten = gs.reduce((s, r) => s + stand(r).kosten, 0);
   const z = t => gs.filter(t).length;
   const mix = [[z(r => r.art === "veggie"), "ohne Fleisch"], [z(r => r.art === "flex"), "Fleisch extra"], [z(r => r.art === "fisch"), "mit Fisch"], [z(r => r.base === "Nudeln"), "mit Nudeln"]].filter(x => x[0]).map(x => `${x[0]}× ${x[1]}`).join(", ");
-  const drueber = S.budget && kosten > S.budget;
+  const drueber = S.budget && kosten > S.budget, liste = l => `<ul class="tage">${l.map((d, i) => tagKlein(d, i + 1)).join("")}</ul>`;
+  const mischbar = planwoche().some(d => d > heute() && S.plan[d]?.id && istOffen(d));
   return `<div class="wochenraster">${tagGross(ts[0], !geplant)}
-  ${geplant ? `<div><div class="kopf mitte"><h2>Die nächsten Tage</h2><button class="k still" data-a="planen">${ico("mischen")}Neu mischen</button></div>
-    <ul class="tage">${ts.slice(1).map((d, i) => tagKlein(d, i + 1)).join("")}</ul>
+  ${geplant ? `<div>${davor.length ? `<h2 class="wochenkopf">Bis dahin</h2>${liste(davor)}` : ""}
+    <h2 class="wochenkopf" id="plan">${spaeter ? `Woche ab ${wochentag(a)}` : "Die nächsten Tage"}</h2>
+    <div class="knopfpaar"><button class="k zwei" data-a="vorhaben">Woche planen</button>${mischbar ? `<button class="k zwei" data-a="planen">Neu mischen</button>` : ""}</div>
+    ${liste(rest.filter(d => !davor.includes(d)))}
     ${gs.length ? `<div class="summe zahl"><b>${gs.length} ${gs.length === 1 ? "Gericht" : "Gerichte"}, ${ca(kosten)}</b>${S.budget ? ` <span class="leise">von ${eur(S.budget)}</span><div class="balken ${drueber ? "drueber" : ""}"><i style="width:${Math.min(100, kosten / S.budget * 100)}%"></i></div>` : ""}<p class="leise klein">${mix}</p></div>` : ""}
     <button class="k zwei breit" data-a="ki">${ico("sprechen")}Neue Ideen von der KI</button>
     <p class="leise klein satz">Tipp: Teller zur Seite wischen für einen anderen Vorschlag. Preise sind grob geschätzt.</p>${beispiel()}</div>` : beispiel()}</div>`;
@@ -305,9 +328,17 @@ function vWoche() {
 /* Blatt zu einem Tag: sechs Teller zur Wahl, darunter alles andere */
 function tagBlatt(d) {
   const p = S.plan[d] || {}, r = p.id && rez(p.id), zeile = (a, i, t) => `<button data-a="${a}" data-v="${d}">${ico(i)}${t}</button>`;
-  return `${dkopf(`${r ? "Was anderes" : "Gericht"} für ${fuerTag(d)}`)}<div class="dinhalt"><div class="dreier">${besteListe(d, r ? [r.id] : [], 6, 6).map(x => karte(x, true, "nimmIdee", d + "|" + x.id)).join("")}</div>
-    <div class="optionen">${zeile("aussuchen", "kochbuch", "Im Kochbuch aussuchen")}${r ? zeile("fest", "nadel", p.fest ? "Beim Neumischen wieder tauschen" : "Beim Neumischen stehen lassen") + zeile("tauschen", "tausch", "Mit anderem Tag tauschen") : ""}${p.frei ? "" : zeile("frei", "pause", "An dem Tag wird nicht gekocht")}</div></div>`;
+  return `${dkopf(`${r ? "Was anderes" : "Gericht"} für ${fuerTag(d)}`)}<div class="dinhalt"><button class="k zwei breit" data-a="${p.frei ? "doch" : "frei"}" data-v="${d}">${p.frei ? "Doch wieder kochen" : `${ico("pause")}${tagLang(d)} aussetzen`}</button><div class="dreier">${besteListe(d, r ? [r.id] : [], 6, 6).map(x => karte(x, true, "nimmIdee", d + "|" + x.id)).join("")}</div>
+    <div class="optionen">${zeile("aussuchen", "kochbuch", "Im Kochbuch aussuchen")}${r ? zeile("fest", "nadel", p.fest ? "Beim Neumischen wieder tauschen" : "Beim Neumischen stehen lassen") + zeile("tauschen", "tausch", "Mit anderem Tag tauschen") : ""}</div></div>`;
 }
+/* Blatt zum Planen: Ab wann geht es los, und an welchen Tagen bleibt die Küche kalt? */
+let vorhaben = null;            // { ab, aus }, solange das Blatt offen ist
+const startName = d => d === heute() ? "Heute" : wochentag(d);      // „Samstag“ statt „Morgen“, denn danach wird gesucht
+const planText = d => { const p = S.plan[d] || {}; return p.fertig ? "schon gekocht" : vorhaben.aus.has(d) ? "ausgesetzt" : p.fest && rez(p.id) ? `${rez(p.id).name}, bleibt stehen` : "wird geplant"; };
+const planKnopf = () => { const n = planwoche(vorhaben.ab).filter(d => !vorhaben.aus.has(d) && (istOffen(d) || S.plan[d].frei)).length; return n ? `${n} ${n === 1 ? "Gericht" : "Gerichte"} planen` : "Übernehmen"; };
+const planTage = () => planwoche(vorhaben.ab).map(d => `<li><button class="schalter" role="switch" aria-checked="${!vorhaben.aus.has(d)}" data-a="planTag" data-v="${d}" ${S.plan[d]?.fertig ? "disabled" : ""}><span class="text"><b>${startName(d)}, ${datumKurz(d)}</b><small>${esc(planText(d))}</small></span><i aria-hidden="true"></i></button></li>`).join("");
+const planBlatt = () => `${dkopf("Woche planen")}<div class="dinhalt"><h3 id="pw">Ab welchem Tag?</h3><div class="chips" role="group" aria-labelledby="pw" style="margin-top:10px">${planwoche(heute()).map(d => `<button class="chip" data-a="planAb" data-v="${d}" aria-pressed="${d === vorhaben.ab}">${startName(d)}</button>`).join("")}</div>
+  <h3 style="margin-top:26px">Wann wird gekocht?</h3><p class="leise klein">Tippt einen Tag an, um ihn auszusetzen.</p><ul class="liste" id="pt" style="margin-top:10px">${planTage()}</ul></div><div class="dfuss"><button class="k" data-a="planJetzt">${planKnopf()}</button></div>`;
 const beispiel = () => S.beispiel ? `<p class="hinweis">Zum Ausprobieren liegt ein Beispielvorrat im Schrank. <button data-a="leeren">Leeren und selbst eintragen</button></p>` : "";
 
 const passend = () => alle().filter(r => !verboten(r)).map(r => [r, stand(r)]).sort((a, b) => (b[1].eilt.length - a[1].eilt.length) * .6 + b[1].da / b[1].gesamt * 4 - a[1].da / a[1].gesamt * 4).slice(0, 3).map(([r]) => karte(r, true)).join("");
@@ -372,7 +403,7 @@ function zeigWagen(el) {
 function vEinkauf() {
   const l = einkauf(), summe = l.reduce((s, x) => s + x.kosten, 0);
   const abt = Object.entries(ABTEILUNGEN).map(([a, n]) => { const t = l.filter(x => x.z.d === a); return t.length ? `<h2 class="abt">${n}</h2><ul class="liste">${t.map(x => hakenZeile("abhaken", x.id, S.ok[x.id], esc(x.z.n), packText(x), esc(x.fuer.length > 2 ? `für ${x.fuer.length} Gerichte` : x.fuer.join(", ")))).join("")}</ul>` : ""; }).join("");
-  return `<div class="kopf"><div><h1>Einkaufsliste</h1><p class="leise zahl">${l.length ? `${ca(summe)} für` : "Für"} alles bis <span class="wahl"><select id="bis" data-c="bis" aria-label="Einkaufen für die Gerichte bis">${tage().map(d => `<option value="${d}" ${d === bisTag ? "selected" : ""}>${tagLang(d)}</option>`).join("")}</select>${ico("runter")}</span></p></div><button class="rund" data-a="teilen" aria-label="Liste teilen">${ico("teilen")}</button></div>
+  return `<div class="kopf"><div><h1>Einkaufsliste</h1><p class="leise zahl">${l.length ? `${ca(summe)} für` : "Für"} alles bis <span class="wahl"><select id="bis" data-c="bis" aria-label="Einkaufen für die Gerichte bis">${tage().map(d => `<option value="${d}" ${d === bis() ? "selected" : ""}>${tagLang(d)}</option>`).join("")}</select>${ico("runter")}</span></p></div><button class="rund" data-a="teilen" aria-label="Liste teilen">${ico("teilen")}</button></div>
   <form data-f="extraNeu" class="suche"><input type="text" name="t" autocomplete="off" enterkeyhint="done" placeholder="Was fehlt noch?" aria-label="Auf die Liste setzen"><button class="k" aria-label="Hinzufügen">${ico("plus")}</button></form>
   <div id="wagen">${wagenHtml()}</div>
   ${S.extra.length ? `<h2 class="abt">Selbst aufgeschrieben</h2><ul class="liste">${S.extra.map(x => hakenZeile("extraOk", x.id, x.ok, esc(x.t), "")).join("")}</ul>` : ""}
@@ -395,6 +426,7 @@ function vWir() {
   <h2 class="abt" style="margin-top:32px">Aussehen</h2><div class="designs">${Object.entries(DESIGN).map(([k, [n]]) => `<button class="${k}" data-a="design" data-v="${k}" aria-pressed="${k === design}"><i aria-hidden="true">${k === "amy" ? amyBild("guckt") : ""}</i>${n}</button>`).join("")}</div>
   <h2 class="abt" style="margin-top:32px">Für alle</h2><section class="person">
     <p class="feldname">Kommt bei uns nie auf den Tisch</p>${nieChips(S.nie, "alle")}<p class="leise klein" style="margin-top:8px">Gerichte damit tauchen nirgends auf. Bei Allergien bitte trotzdem immer die Packung prüfen.</p>
+    <label for="ws">Unsere Woche beginnt meistens am</label><select id="ws" data-c="wochenstart">${[1, 2, 3, 4, 5, 6, 0].map(t => `<option value="${t}" ${t === (S.wochenstart ?? SAMSTAG) ? "selected" : ""}>${["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"][t]}</option>`).join("")}</select><p class="leise klein" style="margin-top:8px">Dieser Tag ist beim Planen schon ausgewählt. Ihr könnt jedes Mal einen anderen nehmen.</p>
     <label for="budget">Budget für 7 Hauptgerichte</label><input type="number" id="budget" data-c="budget" inputmode="decimal" min="0" step="5" value="${S.budget ?? ""}" placeholder="z. B. 50">
     <label for="mz">Zeit zum Kochen unter der Woche</label><select id="mz" data-c="maxZeit">${[[30, "höchstens 30 Minuten"], [45, "höchstens 45 Minuten"], [60, "höchstens 1 Stunde"], [0, "egal"]].map(([v, n]) => `<option value="${v}" ${v === S.maxZeit ? "selected" : ""}>${n}</option>`).join("")}</select></section>
   <h2 class="abt" style="margin-top:32px">Wo die KI Rezepte sucht</h2><section class="person">
@@ -410,7 +442,6 @@ const TABS = { woche: "Woche", vorrat: "Vorrat", kochbuch: "Kochbuch", einkauf: 
 let gesperrt = KONTO.aktiv && !KONTO.gemerkt();      // online nur nach Anmeldung, auf dem PC zum Testen ohne
 function render() {
   if (gesperrt) return login();
-  if (!tage().includes(bisTag)) bisTag = plus(heute(), 6);
   document.body.dataset.tab = tab; licht(); $("#app").innerHTML = ANSICHT[tab](); leiste();
 }
 /* Anmeldung: dieselben Zugangsdaten wie im Cashboard, danach bleibt man angemeldet */
@@ -665,7 +696,14 @@ function nimmTag(tag, id) { S.plan[tag] = { id, h: [id], p: 0, fest: true }; neu
 /* ------------------------------------------------------------------ Aktionen */
 const A = {
   tab: v => { if (wahlTag) { wahlTag = null; return geheZu(v); } reiter(v); },
-  zu, planen,
+  zu, planen: () => planen(),
+  vorhaben: () => {
+    const a = ab() > heute() ? ab() : planwoche(heute()).find(d => alsDatum(d).getDay() === (S.wochenstart ?? SAMSTAG));
+    vorhaben = { ab: a, aus: new Set(Object.keys(S.plan).filter(d => S.plan[d].frei)) }; auf(planBlatt(), "blatt");
+  },
+  planAb: (v, el) => { const d = el.closest("dialog"); vorhaben.ab = v; d.querySelectorAll('[data-a="planAb"]').forEach(b => b.setAttribute("aria-pressed", b === el)); $("#pt", d).innerHTML = planTage(); $('[data-a="planJetzt"]', d).textContent = planKnopf(); },
+  planTag: (v, el) => { const { aus } = vorhaben; aus.has(v) ? aus.delete(v) : aus.add(v); el.setAttribute("aria-checked", !aus.has(v)); $("small", el).textContent = planText(v); $('[data-a="planJetzt"]', el.closest("dialog")).textContent = planKnopf(); tick(); },
+  planJetzt: async () => { const v = vorhaben; await zuAlle(); planenAb(v.ab, v.aus); if (v.ab > heute()) $("#plan")?.scrollIntoView({ behavior: ruhig.matches ? "auto" : "smooth" }); },
   undo: () => { if (vorher) { S = JSON.parse(vorher); vorher = null; sichern(); render(); meldung.classList.remove("an"); } },
   fest: async v => { await zuAlle(); const p = S.plan[v]; p.fest = !p.fest; sichern(); render(); toast(p.fest ? `${tagLang(v)} bleibt beim Neumischen stehen.` : `${tagLang(v)} wird wieder mitgemischt.`); },
   nimmIdee: async v => { const [d, id] = v.split("|"), h = S.plan[d]?.h || []; await zuAlle(); merke(); nimmTag(d, id); S.plan[d].h = [...h, id]; S.plan[d].p = h.length; sichern(); render(); neuTage.clear(); toast(`Steht für ${fuerTag(d)}.`, true); },
@@ -674,12 +712,13 @@ const A = {
   rezept: (v, el) => { const r = rez(v); if (r) mitTeller(el, () => auf(rezeptHtml(r), "rezeptblatt", farbe(r))); },
   kochen: v => { const r = rez(v); if (r) kochen(r); },
   tagmenue: v => auf(tagBlatt(v), "blatt"),
-  tauschen: async v => { await zu(); auf(`${dkopf(`${tagLang(v)} tauschen mit`)}<div class="dinhalt optionen">${tage().filter(d => d !== v && !S.plan[d]?.fertig).map(d => `<button data-a="tauschMit" data-v="${v}|${d}">${tagLang(d)}<span class="leise" style="font-weight:400">${esc(S.plan[d]?.id ? rez(S.plan[d].id)?.name : "frei")}</span></button>`).join("")}</div>`, "blatt"); },
+  tauschen: async v => { await zu(); auf(`${dkopf(`${tagLang(v)} tauschen mit`)}<div class="dinhalt optionen">${tage().filter(d => d !== v && !S.plan[d]?.fertig).map(d => `<button data-a="tauschMit" data-v="${v}|${d}">${tagLang(d)}<span class="leise" style="font-weight:400">${esc(S.plan[d]?.id ? rez(S.plan[d].id)?.name : S.plan[d]?.frei ? "ausgesetzt" : "frei")}</span></button>`).join("")}</div>`, "blatt"); },
   tauschMit: async v => { await zu(); merke(); const [a, b] = v.split("|"), x = S.plan[a], y = S.plan[b]; if (y) S.plan[a] = y; else delete S.plan[a]; S.plan[b] = x; neuTage = new Set([a, b]); sichern(); render(); neuTage.clear(); toast("Getauscht.", true); },
-  frei: async v => { await zu(); merke(); S.plan[v] = { frei: true }; sichern(); render(); toast(`${tagLang(v)} bleibt frei.`, true); },
+  frei: async v => { await zu(); merke(); S.plan[v] = { frei: true }; sichern(); render(); toast(`${tagLang(v)} ist ausgesetzt.`, true); },
+  doch: async v => { await zu(); merke(); const r = bestes(v); if (r) S.plan[v] = { id: r.id, h: [r.id], p: 0 }; else delete S.plan[v]; neuTage = new Set([v]); sichern(); render(); neuTage.clear(); toast(`${tagLang(v)} wird wieder gekocht.`, true); },
   einplanen: async v => {
     if (wahlTag) { const t = wahlTag; await zuAlle(); wahlTag = null; nimmTag(t, v); sichern(); geheZu("woche"); neuTage.clear(); return toast(`Steht für ${tagLang(t)}.`); }
-    auf(`${dkopf("An welchem Tag?")}<div class="dinhalt optionen">${tage().filter(d => !S.plan[d]?.fertig).map(d => `<button data-a="einplanenAm" data-v="${d}|${v}">${tagLang(d)}<span class="leise" style="font-weight:400">${S.plan[d]?.id ? "statt " + esc(rez(S.plan[d].id)?.name) : "frei"}</span></button>`).join("")}</div>`, "blatt");
+    auf(`${dkopf("An welchem Tag?")}<div class="dinhalt optionen">${tage().filter(d => !S.plan[d]?.fertig).map(d => `<button data-a="einplanenAm" data-v="${d}|${v}">${tagLang(d)}<span class="leise" style="font-weight:400">${S.plan[d]?.id ? "statt " + esc(rez(S.plan[d].id)?.name) : S.plan[d]?.frei ? "ausgesetzt" : "frei"}</span></button>`).join("")}</div>`, "blatt");
   },
   einplanenAm: async v => { const [d, id] = v.split("|"); await zuAlle(); merke(); const alt = tage().find(t => S.plan[t]?.id === id && !S.plan[t].fertig); if (alt && alt !== d) delete S.plan[alt]; nimmTag(d, id); sichern(); render(); neuTage.clear(); toast(`Steht für ${tagLang(d)}.`, true); },
   bewerte: (v, el) => { const [r, l, w] = v.split("|"), b = S.bewertung[r] = S.bewertung[r] || {}; if (b[l] === +w) delete b[l]; else b[l] = +w; sichern(); el.closest("[data-bw]").outerHTML = bewerten(rez(r)); },
@@ -828,7 +867,8 @@ const I = {
 const zeigP = (el, l) => { const s = $("summary", el.closest("details")); $("span", s).innerHTML = kurzP(l); $("i", s).className = "seite " + l.typ; };
 document.addEventListener("toggle", e => { const p = e.target.dataset?.p; if (p) offeneP[e.target.open ? "add" : "delete"](p); }, true);
 const C = {
-  bis: el => { bisTag = el.value; render(); },
+  bis: el => { bisTag = el.value === tage().at(-1) ? null : el.value; render(); },
+  wochenstart: el => { S.wochenstart = +el.value; sichern(); },
   name: el => { const l = S.leute.find(x => x.id === el.dataset.v); l.name = el.value.trim() || l.name; el.value = l.name; sichern(); zeigP(el, l); },
   notiz: el => { S.leute.find(x => x.id === el.dataset.v).notiz = el.value.trim(); sichern(); },
   typ: el => { const l = S.leute.find(x => x.id === el.dataset.v); l.typ = el.value; sichern(); zeigP(el, l); },
