@@ -20,7 +20,7 @@ function mischListe(b, l, s, mitId) {
   for (const k of B.keys()) if (!L.has(k)) N.delete(k);
   return [...N.values()];
 }
-const MIT_ID = ["leute", "eigene", "extra"], TIEFE = { bewertung: 2 };
+const MIT_ID = ["leute", "eigene", "extra", "sicherungen"], TIEFE = { bewertung: 2 };
 function mischObjekt(b, l, s, tiefe) {
   const n = {};
   for (const k of new Set([...Object.keys(s || {}), ...Object.keys(l || {})])) {

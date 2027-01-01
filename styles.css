@@ -138,6 +138,10 @@ main{max-width:680px;margin:0 auto;padding:calc(26px + env(safe-area-inset-top))
 .tag .oeffnen{display:block;width:100%;min-height:64px;padding:12px 0}
 .summe{margin:26px 0 16px}
 .summe b{font-size:20px}
+.vorige{margin-bottom:12px}
+.vorplan{margin-top:16px}
+.vorplan li{display:grid;grid-template-columns:82px minmax(0,1fr);gap:10px;padding:7px 0}
+.vorplan ul{margin:8px 0 14px}
 .balken{height:12px;border-radius:6px;background:color-mix(in oklab,var(--kante) 30%,transparent);overflow:hidden;margin:6px 0 0;box-shadow:inset 0 1px 3px var(--schatten)}
 .balken i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--nudel),#8CC152)}
 .balken.drueber i{background:var(--tomate)}

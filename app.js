@@ -40,6 +40,7 @@ const ICO = {
   mehr: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   nadel: '<path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/>',
   teilen: '<path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
+  zurueck: '<path d="M4 9h10a6 6 0 0 1 0 12H8"/><path d="M8 5L4 9l4 4"/>',
   stift: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', pause: '<path d="M9 5v14M15 5v14"/>', tausch: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   mischen: '<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>', runter: '<path d="M6 9l6 6 6-6"/>', liste: '<path d="M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M12 6.500h8M12 12.500h8M12 18.500h8"/>',
   sprechen: '<path d="M4 5h16v11H11l-5 4v-4H4z"/>',
@@ -233,6 +234,23 @@ function besteListe(tag, nicht = [], zufall = 14, n = 1) {
     .map(r => [punkte(r, tag, u, v) + Math.random() * zufall, r]).sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]);
 }
 const bestes = (tag, nicht, zufall) => besteListe(tag, nicht, zufall)[0];
+/* Vorige Pläne: Verschwinden Gerichte aus dem Plan, legt Foody den alten Stand in S.sicherungen ab, höchstens fünf.
+   Die Liste wird mit abgeglichen, also geht das Zurückholen von jedem Handy aus. Auch S.sicherungen fehlt in START (siehe S.ab). */
+const gerichteAb = plan => Object.entries(plan || {}).filter(([d, p]) => d >= heute() && rez(p.id));
+const abdruck = plan => gerichteAb(plan).map(([d, p]) => d + p.id).sort().join();
+const verloren = (alt, neu) => { const da = new Set(gerichteAb(neu).map(([, p]) => p.id)); return gerichteAb(alt).filter(([, p]) => !p.fertig && !da.has(p.id)).length; };
+const vorige = () => (S.sicherungen || []).filter(x => verloren(x.plan, S.plan)).sort((a, b) => b.wann - a.wann);
+/* alt: der Stand vor der Änderung. fremd: Die Änderung kam vom anderen Handy, dann zählt erst der Verlust von zwei Gerichten. */
+function sichere(alt, fremd) {
+  if (verloren(alt.plan, S.plan) < (fremd ? 2 : 1)) return false;
+  const a = abdruck(alt.plan), l = (S.sicherungen || []).filter(x => gerichteAb(x.plan).length), doppelt = l.some(x => abdruck(x.plan) === a);
+  if (fremd && doppelt) return false;                     // das andere Handy hat ihn schon gesichert
+  const plan = Object.fromEntries(Object.entries(alt.plan).filter(([d]) => d >= heute()));
+  const n = [...l.filter(x => abdruck(x.plan) !== a), { id: uid(), wann: Date.now(), ab: alt.ab, plan: JSON.parse(JSON.stringify(plan)) }].sort((x, y) => x.wann - y.wann);
+  /* Zu viele: Der Plan geht, der am kürzesten galt. So verdrängt wiederholtes Neumischen nicht den, mit dem ihr gelebt habt. */
+  while (n.length > 5) { let k = 1; for (let i = 2; i < n.length - 1; i++) if (n[i].wann - n[i - 1].wann < n[k].wann - n[k - 1].wann) k = i; n.splice(k, 1); }
+  S.sicherungen = n; return true;
+}
 /* Neu mischen: andere Gerichte für die laufende Woche. Gibt es noch keine mit eigenem Starttag, kommen keine Tage dazu. */
 function planen() {
   merke(); const offen = planwoche().filter(d => istOffen(d) && (wocheSteht() || belegt(d)));
@@ -243,7 +261,7 @@ function fuelle(offen, text, undo) {
   for (const [id, n] of gesehen) gesehen.set(id, n * .6);
   offen.forEach(d => { const id = S.plan[d]?.id; if (id) gesehen.set(id, (gesehen.get(id) || 0) + 1); delete S.plan[d]; });
   for (const d of offen) { const r = bestes(d); if (r) S.plan[d] = { id: r.id, h: [r.id], p: 0 }; }
-  neuTage = new Set(offen); sichern(); render(); neuTage.clear();
+  sichere(JSON.parse(vorher)); neuTage = new Set(offen); sichern(); render(); neuTage.clear();
   toast(text, undo);
 }
 /* Woche ab einem bestimmten Tag. Was in „aus“ steht, wird ausgesetzt. Gerichte, die schon dastehen, bleiben immer, auch
@@ -331,8 +349,15 @@ function vWoche() {
     <div class="knopfpaar"><button class="k zwei" data-a="vorhaben">Woche planen</button>${mischbar ? `<button class="k zwei" data-a="planen">Neu mischen</button>` : ""}</div>
     ${liste(rest.filter(d => !davor.includes(d)))}
     ${gs.length ? `<div class="summe zahl"><b>${gs.length} ${gs.length === 1 ? "Gericht" : "Gerichte"}, ${ca(kosten)}</b>${S.budget ? ` <span class="leise">von ${eur(S.budget)}</span><div class="balken ${drueber ? "drueber" : ""}"><i style="width:${Math.min(100, kosten / S.budget * 100)}%"></i></div>` : ""}<p class="leise klein">${mix}</p></div>` : ""}
-    <button class="k zwei breit" data-a="ki">${ico("sprechen")}Neue Ideen von der KI</button>
-    <p class="leise klein satz">Tipp: Teller zur Seite wischen für einen anderen Vorschlag. Preise sind grob geschätzt.</p>${beispiel()}</div>` : beispiel()}</div>`;
+    ${vorigeKnopf()}<button class="k zwei breit" data-a="ki">${ico("sprechen")}Neue Ideen von der KI</button>
+    <p class="leise klein satz">Tipp: Teller zur Seite wischen für einen anderen Vorschlag. Preise sind grob geschätzt.</p>${beispiel()}</div>` : `<div>${vorigeKnopf()}${beispiel()}</div>`}</div>`;
+}
+const vorigeKnopf = () => vorige().length ? `<button class="k zwei breit vorige" data-a="vorige">${ico("zurueck")}Vorigen Plan zurückholen</button>` : "";
+/* Blatt mit den vorigen Plänen, der letzte zuerst */
+function vorigeBlatt() {
+  const wann = t => { const d = iso(new Date(t)), h = new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }); return `Ersetzt ${d === heute() ? "heute" : d === plus(heute(), -1) ? "gestern" : `am ${wochentag(d)}, ${datumKurz(d)}`} um ${h} Uhr`; };
+  const zeilen = x => Object.keys(x.plan).filter(d => d >= heute() && (x.plan[d].frei || rez(x.plan[d].id))).sort().map(d => `<li><span class="leise">${tagKurz(d)}</span><span>${x.plan[d].frei ? `<span class="leise">wird nicht gekocht</span>` : esc(rez(x.plan[d].id).name)}</span></li>`).join("");
+  return `${dkopf("Vorige Pläne")}<div class="dinhalt"><p class="leise">Euer jetziger Plan wird dabei ersetzt. Foody merkt sich auch den, ihr könnt also wieder zurück.</p>${vorige().map(x => `<section class="flaeche vorplan"><h3>${wann(x.wann)}</h3><ul>${zeilen(x)}</ul><button class="k breit" data-a="holeZurueck" data-v="${x.id}">Diesen Plan zurückholen</button></section>`).join("")}</div>`;
 }
 /* Blatt zu einem Tag: sechs Teller zur Wahl, darunter alles andere */
 function tagBlatt(d) {
@@ -515,6 +540,8 @@ function auf(html, cls = "", stil = "") {
   return d;
 }
 const zu = () => new Promise(r => { if (!stapel.length) return r(); wartet.push(r); history.back(); });
+/* Nach dem Schließen stellt der Browser erst die alte Scrollstelle wieder her, also kurz warten */
+const hinauf = tun => setTimeout(tun, 60);
 async function zuAlle() { while (stapel.length) await zu(); }
 addEventListener("popstate", () => { const d = stapel.pop(); if (d) { if (d.contains(meldung)) document.body.append(meldung); d.close(); d.remove(); d.nachher?.(); } render(); const w = wartet; wartet = []; w.forEach(f => f()); });
 const dkopf = t => `<div class="dkopf"><h2>${t}</h2><button class="rund" data-a="zu" aria-label="Schließen">${ico("zu")}</button></div>`;
@@ -712,7 +739,15 @@ const A = {
   },
   planAb: (v, el) => { const d = el.closest("dialog"); vorhaben.ab = v; d.querySelectorAll('[data-a="planAb"]').forEach(b => b.setAttribute("aria-pressed", b === el)); $("#pt", d).innerHTML = planTage(); $('[data-a="planJetzt"]', d).textContent = planKnopf(); },
   planTag: (v, el) => { const { aus } = vorhaben; aus.has(v) ? aus.delete(v) : aus.add(v); el.setAttribute("aria-checked", !aus.has(v)); $("small", el).textContent = planText(v); $('[data-a="planJetzt"]', el.closest("dialog")).textContent = planKnopf(); tick(); },
-  planJetzt: async () => { const v = vorhaben; await zuAlle(); planenAb(v.ab, v.aus); if (v.ab > heute()) $("#plan")?.scrollIntoView({ behavior: ruhig.matches ? "auto" : "smooth" }); },
+  planJetzt: async () => { const v = vorhaben; await zuAlle(); planenAb(v.ab, v.aus); if (v.ab > heute()) hinauf(() => $("#plan")?.scrollIntoView({ behavior: ruhig.matches ? "auto" : "smooth" })); },
+  vorige: () => auf(vorigeBlatt(), "blatt"),
+  holeZurueck: async v => {
+    await zuAlle(); const x = (S.sicherungen || []).find(y => y.id === v); if (!x) return; merke();
+    for (const d in S.plan) if (d >= heute() && !S.plan[d].fertig) delete S.plan[d];
+    for (const [d, p] of Object.entries(x.plan)) if (d >= heute() && !S.plan[d] && (p.frei || rez(p.id))) S.plan[d] = JSON.parse(JSON.stringify(p));
+    if (x.ab) S.ab = x.ab; else delete S.ab;
+    sichere(JSON.parse(vorher)); neuTage = new Set(tage()); sichern(); render(); neuTage.clear(); hinauf(() => scrollTo({ top: 0, behavior: ruhig.matches ? "auto" : "smooth" })); toast("Der vorige Plan ist wieder da.", true);
+  },
   undo: () => { if (vorher) { S = JSON.parse(vorher); vorher = null; sichern(); render(); meldung.classList.remove("an"); } },
   fest: async v => { await zuAlle(); const p = S.plan[v]; p.fest = !p.fest; sichern(); render(); toast(p.fest ? `${tagLang(v)} bleibt beim Neumischen stehen.` : `${tagLang(v)} wird wieder mitgemischt.`); },
   nimmIdee: async v => { const [d, id] = v.split("|"), h = S.plan[d]?.h || []; await zuAlle(); merke(); nimmTag(d, id); S.plan[d].h = [...h, id]; S.plan[d].p = h.length; sichern(); render(); neuTage.clear(); toast(`Steht für ${fuerTag(d)}.`, true); },
@@ -915,7 +950,7 @@ nimmDesign(design); render();
 let gesagt = false;
 if (KONTO.aktiv) KONTO.start({
   lies: () => { auffrischen(); if (!gelesen) try { ablegen(); } catch (e) { /* dann nur im Speicher der Seite */ } return S; }, start: START,
-  setze: (neu, misch) => { const ki = S.ki; S = Object.assign(START(), neu, { ki }); if (vorher) vorher = JSON.stringify(Object.assign(misch(JSON.parse(vorher)), { ki })); try { ablegen(); } catch (e) { /* der Stand liegt ja in der Datenbank */ } fremdRender(); },
+  setze: (neu, misch) => { const ki = S.ki, alt = S; S = Object.assign(START(), neu, { ki }); if (Object.keys(S.plan).length && sichere(alt, true)) KONTO.geaendert(); if (vorher) vorher = JSON.stringify(Object.assign(misch(JSON.parse(vorher)), { ki })); try { ablegen(); } catch (e) { /* der Stand liegt ja in der Datenbank */ } fremdRender(); },
   raus: async t => { await zuAlle(); if (!holen()) { S = START(); gelesen = null; } gesperrt = true; login(t); },
   zustand: art => { const e = $("#abgleich"); if (e) e.textContent = kontoStand(); if (art === "fehlt" && !gesagt) { gesagt = true; toast("Der gemeinsame Speicher ist noch nicht eingerichtet."); } }
 });
