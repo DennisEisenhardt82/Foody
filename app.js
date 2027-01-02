@@ -549,16 +549,19 @@ addEventListener("popstate", () => { const d = stapel.pop(); if (d) { if (d.cont
 const dkopf = t => `<div class="dkopf"><h2>${t}</h2><button class="rund" data-a="zu" aria-label="Schließen">${ico("zu")}</button></div>`;
 const frage = (titel, text, knopf, tun) => { const d = auf(`${dkopf(titel)}<div class="dinhalt"><p>${text}</p></div><div class="dfuss"><button class="k zwei" data-a="zu">Abbrechen</button><button class="k" data-ja>${knopf}</button></div>`, "blatt"); $("[data-ja]", d).onclick = async () => { await zu(); tun(); }; };
 
-/* Rezept per WhatsApp: Der Link steht oben, weil WhatsApp lange Nachrichten einklappt. Er öffnet Foody gleich beim Gericht (zeigGeteilt).
-   Darunter steht das ganze Rezept, damit es auch ohne Foody lesbar ist. */
-function whatsapp(r) {
-  const n = S.leute.length, fett = t => `*${t.replace(/\*/g, "").trim()}*`, link = new URL("./?rezept=" + encodeURIComponent(r.id), location.href).href;
-  const kopf = `${fett(r.name)}\n${r.zeit} Min, für ${n} ${n === 1 ? "Person" : "Personen"}\n\nIn Foody öffnen:\n${link}`;
-  const zutaten = `\n\n${fett("Zutaten")}\n${r.zut.map(z => `- ${menge(z.m * faktor(), zut(z.id).u) || "etwas"} ${zut(z.id).n}`).join("\n")}`;
-  const weg = `\n\n${fett("So geht's")}\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n\n${teile(r).map(([w, t]) => `${fett(w)}: ${t}`).join("\n")}`;
-  const adresse = t => "https://wa.me/?text=" + encodeURIComponent(t), ganz = adresse(kopf + zutaten + weg);
-  return ganz.length <= 6000 ? ganz : adresse(kopf + zutaten + "\n\nDie Zubereitung steht in Foody.");        // sicherheitshalber: sehr lange Adressen klappen nicht überall
+/* Rezept per WhatsApp: Die Nachricht ist ohne Foody vollständig, denn wer kocht, muss die App nicht haben.
+   Nur die letzte Zeile ist ein Link, der Foody gleich beim Gericht öffnet (zeigGeteilt). */
+function rezeptText(r) {
+  const n = S.leute.length, fett = t => `*${t.replace(/\*/g, "").trim()}*`;
+  return [
+    `${fett(r.name)}\n${r.zeit} Min, für ${n} ${n === 1 ? "Person" : "Personen"}`,
+    `${fett("Zutaten")}\n${r.zut.map(z => `- ${menge(z.m * faktor(), zut(z.id).u) || "etwas"} ${zut(z.id).n}`).join("\n")}`,
+    `${fett("So geht's")}\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`,
+    teile(r).map(([w, t]) => `${fett(w)}: ${t}`).join("\n"),
+    "In Foody: " + new URL("./?rezept=" + encodeURIComponent(r.id), location.href).href
+  ].join("\n\n");
 }
+const whatsapp = r => "https://wa.me/?text=" + encodeURIComponent(rezeptText(r));
 /* Jemand hat einen solchen Link angetippt. Ein Gericht, das dieses Handy noch nicht kennt, kommt mit dem Abgleich. */
 let geteilt = new URLSearchParams(location.search).get("rezept");
 if (geteilt !== null) { const u = new URL(location.href); u.searchParams.delete("rezept"); history.replaceState(null, "", u); }      // sonst käme es bei jedem Neuladen wieder
@@ -574,7 +577,7 @@ const bewerten = r => `<div data-bw="${r.id}">${S.leute.map(l => `<p class="feld
 function rezeptHtml(r) {
   const f = faktor(), tagDrin = tage().find(d => S.plan[d]?.id === r.id && !S.plan[d].fertig);
   const stoert = S.leute.map(l => [l, r.zut.filter(z => l.nie.includes(z.id))]).filter(x => x[1].length);
-  return `${dkopf("")}<div class="dinhalt rezept">${buehne(`<div class="platte">${teller(r)}</div>`, streu(r))}<div class="tafel"><h1>${esc(r.name)}</h1>${fakten(r)}${r.quelle ? `<p class="klein quelle">Vorlage: <a href="${esc(r.quelle)}" target="_blank" rel="noopener noreferrer">${esc(wirt(r.quelle))}</a></p>` : ""}${haelften(r)}<a class="k zwei breit schicken" href="${esc(whatsapp(r))}" target="_blank" rel="noopener noreferrer">${ico("whatsapp")}Per WhatsApp schicken</a></div>
+  return `${dkopf("")}<div class="dinhalt rezept">${buehne(`<div class="platte">${teller(r)}</div>`, streu(r))}<div class="tafel"><h1>${esc(r.name)}</h1>${fakten(r)}${r.quelle ? `<p class="klein quelle">Vorlage: <a href="${esc(r.quelle)}" target="_blank" rel="noopener noreferrer">${esc(wirt(r.quelle))}</a></p>` : ""}${haelften(r)}<a class="k zwei breit schicken" data-a="schicken" data-v="${r.id}" href="${esc(whatsapp(r))}" target="_blank" rel="noopener noreferrer">${ico("whatsapp")}Per WhatsApp schicken</a></div>
     ${stoert.length ? `<p class="hinweis" style="margin-top:12px">${stoert.map(([l, z]) => `${esc(l.name)} mag nicht: ${z.map(x => esc(zut(x.id).n) + (x.extra ? " (kommt getrennt auf den Tisch)" : "")).join(", ")}.`).join(" ")}</p>` : ""}
     <h2 class="abt">Zutaten für ${S.leute.length} ${S.leute.length === 1 ? "Person" : "Personen"}</h2><ul class="flaeche zutliste zahl" style="padding-block:4px">${r.zut.map(z => { const t = zut(z.id), ok = reicht(z); return `<li><span class="menge-t">${menge(z.m * f, t.u) || "etwas"}</span><span>${esc(t.n)}</span><span class="st ${ok ? "da" : ""}">${ok ? "da" : "fehlt"}</span></li>`; }).join("")}</ul>
     <h2 class="abt">So geht's</h2><ol class="schritte">${r.steps.map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join("")}</ol>
@@ -739,6 +742,11 @@ function kopiereSofort(t) {
   a.remove(); vorher?.focus?.({ preventScroll: true }); return ok;
 }
 async function kopieren(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return kopiereSofort(t); } }
+/* Text über das Teilen-Menü des Handys weitergeben, sonst kopieren */
+async function weitergeben(t, kopiert) {
+  if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  toast(await kopieren(t) ? kopiert : "Kopieren hat nicht geklappt.");
+}
 const meldung = $("#toast"); let tt;
 function toast(t, undo) {
   const el = meldung; (stapel.at(-1) || document.body).append(el);     // in den obersten Dialog, sonst läge er dahinter
@@ -832,9 +840,10 @@ const A = {
   teilen: async () => {
     const l = einkauf().filter(x => !S.ok[x.id]), t = ["Einkaufsliste", ...S.extra.filter(x => !x.ok).map(x => "- " + x.t), ...Object.entries(ABTEILUNGEN).flatMap(([a, n]) => { const g = l.filter(x => x.z.d === a); return g.length ? ["", n, ...g.map(x => `- ${x.z.n}${packText(x) ? ", " + packText(x) : ""}`)] : []; })].join("\n");
     if (!l.length && !S.extra.length) return toast("Die Liste ist leer.");
-    if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e.name === "AbortError") return; } }
-    toast(await kopieren(t) ? "Liste kopiert." : "Kopieren hat nicht geklappt.");
+    weitergeben(t, "Liste kopiert.");
   },
+  /* Normal führt der Link direkt zu WhatsApp. Sehr lange Adressen klappen nicht überall, dann geht das ganze Rezept über das Teilen-Menü. */
+  schicken: (v, el, e) => { if (el.href.length > 6000) { e.preventDefault(); weitergeben(rezeptText(rez(v)), "Rezept kopiert. Fügt es in WhatsApp ein."); } },
 
   design: v => { const um = () => { nimmDesign(v); render(); $(`.designs [data-v="${v}"]`)?.focus({ preventScroll: true }); }; if (v === design) return; tick(); document.startViewTransition && !ruhig.matches ? document.startViewTransition(um) : um(); },
   streicheln: (v, el) => { el.classList.remove("wedelt"); void el.offsetWidth; el.classList.add("wedelt"); tick(); },

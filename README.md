@@ -15,7 +15,7 @@ Wochenplan, Vorrat, Kochbuch und Einkaufsliste als kleine Web-App fürs Handy.
 
 ## Rezept per WhatsApp schicken
 
-In jedem Gericht steht **Per WhatsApp schicken**. Foody öffnet WhatsApp mit der fertigen Nachricht: Link, Zutaten und Zubereitung. Der Link (`?rezept=…`) öffnet Foody gleich beim Gericht, eigene Gerichte kommen über den Abgleich.
+In jedem Gericht steht **Per WhatsApp schicken**. Foody öffnet WhatsApp mit der fertigen Nachricht: Zutaten und Zubereitung stehen vollständig darin, wer sie bekommt, braucht Foody nicht. Sehr lange Rezepte gehen über das Teilen-Menü des Handys. Der Link am Ende (`?rezept=…`) öffnet Foody gleich beim Gericht, eigene Gerichte kommen über den Abgleich.
 
 ## Anmeldung und Daten
 
