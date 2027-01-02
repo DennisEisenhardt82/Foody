@@ -292,6 +292,7 @@ dialog.blatt .dkopf{padding-top:14px}
 .seitenform input{flex:1;min-width:0}
 .quelle{margin-top:10px}
 .quelle a{color:var(--haupt);font-weight:700}
+.schicken{margin-top:14px}
 .fehler{color:var(--tomate);font-weight:600;margin-top:10px}
 
 /* ---------- Leiste: schmal am linken Rand in Daumennähe, die Blase wandert zum Reiter.

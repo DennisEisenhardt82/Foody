@@ -44,6 +44,7 @@ const ICO = {
   stift: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', pause: '<path d="M9 5v14M15 5v14"/>', tausch: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   mischen: '<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>', runter: '<path d="M6 9l6 6 6-6"/>', liste: '<path d="M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M12 6.500h8M12 12.500h8M12 18.500h8"/>',
   sprechen: '<path d="M4 5h16v11H11l-5 4v-4H4z"/>',
+  whatsapp: '<path d="M3.500 20.500l1.300-4.600a8.800 8.800 0 1 1 3.300 3.300z"/><path d="M9.300 8.200c-.900 1-.700 2.600 1.100 4.500s3.600 2.300 4.600 1.400l.300-1.200-1.900-1-.900.800c-.900-.400-1.500-1-1.900-1.900l.800-.900-1-1.900z"/>',
   lupe: '<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>', eilt: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'
 };
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
@@ -311,8 +312,9 @@ const offenAnzahl = () => einkauf().filter(x => !S.ok[x.id]).length + S.extra.fi
 /* ------------------------------------------------------------------ Ansichten */
 const fehltText = s => s.fehlt.length ? `<span>${s.fehlt.length} ${s.fehlt.length === 1 ? "fehlt" : "fehlen"}</span>` : `<span class="da">alles da</span>`;
 const fakten = (r, s = stand(r)) => `<span class="fakten zahl"><span>${r.zeit} Min</span>${s.kosten ? `<span>${ca(s.kosten)}</span>` : ""}<span class="${s.da === s.gesamt ? "da" : ""}">${s.da === s.gesamt ? "alles da" : `${s.da} von ${s.gesamt} da`}</span></span>`;
-const namen = (typ, sonst) => esc(S.leute.filter(l => l.typ === typ).map(l => l.name).join(" & ") || sonst);
-const haelften = r => `<div class="haelften"><div><b>${namen("gemuese", "Mit viel Gemüse")}</b>${esc(r.g || "Extra Gemüse dazu.")}</div><div><b>${namen("nudeln", "Ganz einfach")}</b>${esc(r.n || "Ohne Gemüse anrichten.")}</div></div>`;
+const wer = (typ, sonst) => S.leute.filter(l => l.typ === typ).map(l => l.name).join(" & ") || sonst, namen = (typ, sonst) => esc(wer(typ, sonst));
+const teile = r => [[wer("gemuese", "Mit viel Gemüse"), r.g || "Extra Gemüse dazu."], [wer("nudeln", "Ganz einfach"), r.n || "Ohne Gemüse anrichten."]];
+const haelften = r => `<div class="haelften">${teile(r).map(([w, t]) => `<div><b>${esc(w)}</b>${esc(t)}</div>`).join("")}</div>`;
 const nadel = p => p.fest ? `<span class="nadel" title="Bleibt beim Neumischen stehen">${ico("nadel")}</span>` : "";
 
 /* Die Bühne: Teller im Licht seines Gerichts, drumherum schweben die Zutaten */
@@ -547,12 +549,32 @@ addEventListener("popstate", () => { const d = stapel.pop(); if (d) { if (d.cont
 const dkopf = t => `<div class="dkopf"><h2>${t}</h2><button class="rund" data-a="zu" aria-label="Schließen">${ico("zu")}</button></div>`;
 const frage = (titel, text, knopf, tun) => { const d = auf(`${dkopf(titel)}<div class="dinhalt"><p>${text}</p></div><div class="dfuss"><button class="k zwei" data-a="zu">Abbrechen</button><button class="k" data-ja>${knopf}</button></div>`, "blatt"); $("[data-ja]", d).onclick = async () => { await zu(); tun(); }; };
 
+/* Rezept per WhatsApp: Der Link steht oben, weil WhatsApp lange Nachrichten einklappt. Er öffnet Foody gleich beim Gericht (zeigGeteilt).
+   Darunter steht das ganze Rezept, damit es auch ohne Foody lesbar ist. */
+function whatsapp(r) {
+  const n = S.leute.length, fett = t => `*${t.replace(/\*/g, "").trim()}*`, link = new URL("./?rezept=" + encodeURIComponent(r.id), location.href).href;
+  const kopf = `${fett(r.name)}\n${r.zeit} Min, für ${n} ${n === 1 ? "Person" : "Personen"}\n\nIn Foody öffnen:\n${link}`;
+  const zutaten = `\n\n${fett("Zutaten")}\n${r.zut.map(z => `- ${menge(z.m * faktor(), zut(z.id).u) || "etwas"} ${zut(z.id).n}`).join("\n")}`;
+  const weg = `\n\n${fett("So geht's")}\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n\n${teile(r).map(([w, t]) => `${fett(w)}: ${t}`).join("\n")}`;
+  const adresse = t => "https://wa.me/?text=" + encodeURIComponent(t), ganz = adresse(kopf + zutaten + weg);
+  return ganz.length <= 6000 ? ganz : adresse(kopf + zutaten + "\n\nDie Zubereitung steht in Foody.");        // sicherheitshalber: sehr lange Adressen klappen nicht überall
+}
+/* Jemand hat einen solchen Link angetippt. Ein Gericht, das dieses Handy noch nicht kennt, kommt mit dem Abgleich. */
+let geteilt = new URLSearchParams(location.search).get("rezept");
+if (geteilt !== null) { const u = new URL(location.href); u.searchParams.delete("rezept"); history.replaceState(null, "", u); }      // sonst käme es bei jedem Neuladen wieder
+function zeigGeteilt() {
+  if (!geteilt || gesperrt) return; const r = rez(geteilt), art = KONTO.aktiv ? KONTO.stand().art : "gut";
+  if (!r && art === "wartet") return; geteilt = null;
+  if (r) return auf(rezeptHtml(r), "rezeptblatt", farbe(r));
+  toast(art === "gut" ? "Dieses Gericht steht nicht in eurem Kochbuch." : "Das Gericht ist noch nicht auf diesem Handy. Tippt den Link später noch einmal an.");
+}
+
 const GESICHT = ["mag ich nicht", "geht so", "lecker"];
 const bewerten = r => `<div data-bw="${r.id}">${S.leute.map(l => `<p class="feldname">${esc(l.name)}</p><div class="gesichter">${[2, 1, 0].map(w => `<button data-a="bewerte" data-v="${r.id}|${l.id}|${w}" aria-pressed="${S.bewertung[r.id]?.[l.id] === w}">${GESICHT[w]}</button>`).join("")}</div>`).join("")}</div>`;
 function rezeptHtml(r) {
   const f = faktor(), tagDrin = tage().find(d => S.plan[d]?.id === r.id && !S.plan[d].fertig);
   const stoert = S.leute.map(l => [l, r.zut.filter(z => l.nie.includes(z.id))]).filter(x => x[1].length);
-  return `${dkopf("")}<div class="dinhalt rezept">${buehne(`<div class="platte">${teller(r)}</div>`, streu(r))}<div class="tafel"><h1>${esc(r.name)}</h1>${fakten(r)}${r.quelle ? `<p class="klein quelle">Vorlage: <a href="${esc(r.quelle)}" target="_blank" rel="noopener noreferrer">${esc(wirt(r.quelle))}</a></p>` : ""}${haelften(r)}</div>
+  return `${dkopf("")}<div class="dinhalt rezept">${buehne(`<div class="platte">${teller(r)}</div>`, streu(r))}<div class="tafel"><h1>${esc(r.name)}</h1>${fakten(r)}${r.quelle ? `<p class="klein quelle">Vorlage: <a href="${esc(r.quelle)}" target="_blank" rel="noopener noreferrer">${esc(wirt(r.quelle))}</a></p>` : ""}${haelften(r)}<a class="k zwei breit schicken" href="${esc(whatsapp(r))}" target="_blank" rel="noopener noreferrer">${ico("whatsapp")}Per WhatsApp schicken</a></div>
     ${stoert.length ? `<p class="hinweis" style="margin-top:12px">${stoert.map(([l, z]) => `${esc(l.name)} mag nicht: ${z.map(x => esc(zut(x.id).n) + (x.extra ? " (kommt getrennt auf den Tisch)" : "")).join(", ")}.`).join(" ")}</p>` : ""}
     <h2 class="abt">Zutaten für ${S.leute.length} ${S.leute.length === 1 ? "Person" : "Personen"}</h2><ul class="flaeche zutliste zahl" style="padding-block:4px">${r.zut.map(z => { const t = zut(z.id), ok = reicht(z); return `<li><span class="menge-t">${menge(z.m * f, t.u) || "etwas"}</span><span>${esc(t.n)}</span><span class="st ${ok ? "da" : ""}">${ok ? "da" : "fehlt"}</span></li>`; }).join("")}</ul>
     <h2 class="abt">So geht's</h2><ol class="schritte">${r.steps.map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join("")}</ol>
@@ -884,7 +906,7 @@ const F = {
     const k = $("button", f), m = $("#lf"); m.textContent = ""; k.disabled = true; k.textContent = "Einen Moment …";
     const fehler = await KONTO.anmelden(f.mail.value.trim(), f.pass.value);
     if (fehler) { m.textContent = fehler; k.disabled = false; k.textContent = "Anmelden"; return f.pass.select(); }
-    gesperrt = false; geheZu("woche"); $("#app").focus({ preventScroll: true });
+    gesperrt = false; geheZu("woche"); $("#app").focus({ preventScroll: true }); zeigGeteilt();
   },
   vorratNeu: f => { const p = liesZeile(f.t.value); if (!p) return; const z = zutatOderNeu(p.name, p.u.toLowerCase()); inVorrat(z, p.m ? umrechnen(z, p.m, p.u) : z.p); S.beispiel = false; sichern(); render(); $('[data-i="vorratSuche"]').focus(); toast(`${z.n} ist im Vorrat.`); },
   seiteNeu: f => { if (f.t.value.trim() && nimmSeite(f.t.value)) $("#seite").focus(); },
@@ -952,8 +974,9 @@ if (KONTO.aktiv) KONTO.start({
   lies: () => { auffrischen(); if (!gelesen) try { ablegen(); } catch (e) { /* dann nur im Speicher der Seite */ } return S; }, start: START,
   setze: (neu, misch) => { const ki = S.ki, alt = S; S = Object.assign(START(), neu, { ki }); if (Object.keys(S.plan).length && sichere(alt, true)) KONTO.geaendert(); if (vorher) vorher = JSON.stringify(Object.assign(misch(JSON.parse(vorher)), { ki })); try { ablegen(); } catch (e) { /* der Stand liegt ja in der Datenbank */ } fremdRender(); },
   raus: async t => { await zuAlle(); if (!holen()) { S = START(); gelesen = null; } gesperrt = true; login(t); },
-  zustand: art => { const e = $("#abgleich"); if (e) e.textContent = kontoStand(); if (art === "fehlt" && !gesagt) { gesagt = true; toast("Der gemeinsame Speicher ist noch nicht eingerichtet."); } }
+  zustand: art => { const e = $("#abgleich"); if (e) e.textContent = kontoStand(); if (art === "fehlt" && !gesagt) { gesagt = true; toast("Der gemeinsame Speicher ist noch nicht eingerichtet."); } zeigGeteilt(); }
 });
+zeigGeteilt();
 /* Auf dem Handy: ohne Netz starten und den Speicher behalten. Auf dem PC bleibt es aus (Test: ?offline), damit Änderungen sofort zu sehen sind. */
 if ("serviceWorker" in navigator && (!["localhost", "127.0.0.1"].includes(location.hostname) || new URLSearchParams(location.search).has("offline")))
   addEventListener("load", async () => {

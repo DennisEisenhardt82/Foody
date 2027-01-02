@@ -13,6 +13,10 @@ Wochenplan, Vorrat, Kochbuch und Einkaufsliste als kleine Web-App fürs Handy.
 - **Vorigen Plan zurückholen** steht unter der Woche, sobald Gerichte ersetzt wurden. Foody merkt sich die letzten fünf Pläne, auch wenn das andere Handy sie überschrieben hat.
 - Ein einzelner Tag lässt sich jederzeit über sein Tagesmenü aussetzen oder wieder aufnehmen.
 
+## Rezept per WhatsApp schicken
+
+In jedem Gericht steht **Per WhatsApp schicken**. Foody öffnet WhatsApp mit der fertigen Nachricht: Link, Zutaten und Zubereitung. Der Link (`?rezept=…`) öffnet Foody gleich beim Gericht, eigene Gerichte kommen über den Abgleich.
+
 ## Anmeldung und Daten
 
 - Foody nutzt dieselbe Supabase-Datenbank und **dieselben Zugangsdaten wie das Cashboard** (`config.js`, der Schlüssel dort darf öffentlich sein). Einmal pro Gerät anmelden genügt.
